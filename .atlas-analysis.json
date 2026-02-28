@@ -1,0 +1,249 @@
+{
+  "projectType": "framework",
+  "projectName": "Mastra",
+  "projectDescription": "A TypeScript framework for building AI-powered applications and agents with workflows, memory, and integrations.",
+  "theme": "mint",
+  "primaryColor": "#4F46E5",
+  "lightColor": null,
+  "darkColor": null,
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "installation",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/mastra-class",
+              "concepts/agents",
+              "concepts/workflows",
+              "concepts/tools",
+              "concepts/memory"
+            ]
+          },
+          {
+            "group": "Agents",
+            "pages": [
+              "agents/overview",
+              "agents/creating-agents",
+              "agents/tools",
+              "agents/streaming",
+              "agents/structured-output"
+            ]
+          },
+          {
+            "group": "Workflows",
+            "pages": [
+              "workflows/overview",
+              "workflows/creating-workflows",
+              "workflows/steps",
+              "workflows/control-flow",
+              "workflows/suspend-resume"
+            ]
+          },
+          {
+            "group": "Memory",
+            "pages": [
+              "memory/overview",
+              "memory/conversation-history",
+              "memory/semantic-recall",
+              "memory/working-memory"
+            ]
+          },
+          {
+            "group": "RAG",
+            "pages": [
+              "rag/overview",
+              "rag/ingestion",
+              "rag/retrieval",
+              "rag/chunking"
+            ]
+          },
+          {
+            "group": "Tools & MCP",
+            "pages": [
+              "tools-mcp/creating-tools",
+              "tools-mcp/tool-calling",
+              "tools-mcp/mcp-overview",
+              "tools-mcp/mcp-servers"
+            ]
+          },
+          {
+            "group": "Storage",
+            "pages": [
+              "storage/overview",
+              "storage/stores",
+              "storage/vector-stores"
+            ]
+          },
+          {
+            "group": "Server & API",
+            "pages": [
+              "server/overview",
+              "server/creating-server",
+              "server/routes",
+              "server/middleware",
+              "server/adapters"
+            ]
+          },
+          {
+            "group": "Observability",
+            "pages": [
+              "observability/overview",
+              "observability/tracing",
+              "observability/logging"
+            ]
+          },
+          {
+            "group": "Evals",
+            "pages": [
+              "evals/overview",
+              "evals/creating-evals",
+              "evals/scorers"
+            ]
+          },
+          {
+            "group": "Deployment",
+            "pages": [
+              "deployment/overview",
+              "deployment/vercel",
+              "deployment/cloudflare",
+              "deployment/netlify"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Core",
+            "pages": [
+              "api/mastra",
+              "api/config"
+            ]
+          },
+          {
+            "group": "Agents",
+            "pages": [
+              "api/agent",
+              "api/agent-options"
+            ]
+          },
+          {
+            "group": "Workflows",
+            "pages": [
+              "api/workflow",
+              "api/step"
+            ]
+          },
+          {
+            "group": "Tools",
+            "pages": [
+              "api/tool",
+              "api/toolset"
+            ]
+          },
+          {
+            "group": "Memory",
+            "pages": [
+              "api/memory",
+              "api/thread"
+            ]
+          },
+          {
+            "group": "Storage",
+            "pages": [
+              "api/storage",
+              "api/vector"
+            ]
+          },
+          {
+            "group": "Server",
+            "pages": [
+              "api/server",
+              "api/handlers"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Integrations",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": [
+              "integrations/overview"
+            ]
+          },
+          {
+            "group": "Storage",
+            "pages": [
+              "integrations/storage/libsql",
+              "integrations/storage/postgres",
+              "integrations/storage/mongodb",
+              "integrations/storage/dynamodb"
+            ]
+          },
+          {
+            "group": "Vector Stores",
+            "pages": [
+              "integrations/vectors/pinecone",
+              "integrations/vectors/qdrant",
+              "integrations/vectors/chroma",
+              "integrations/vectors/pgvector"
+            ]
+          },
+          {
+            "group": "Auth Providers",
+            "pages": [
+              "integrations/auth/clerk",
+              "integrations/auth/auth0",
+              "integrations/auth/supabase",
+              "integrations/auth/better-auth"
+            ]
+          },
+          {
+            "group": "Server Adapters",
+            "pages": [
+              "integrations/server/hono",
+              "integrations/server/express"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "TypeScript-first framework with type safety",
+    "Autonomous agents with tools and memory",
+    "Graph-based workflow engine with suspend/resume",
+    "Multi-provider LLM support (40+ providers)",
+    "RAG with semantic search and retrieval",
+    "MCP server support for tool composition",
+    "Built-in observability and evals",
+    "Pluggable storage and vector stores",
+    "Production-ready with deployment adapters"
+  ],
+  "publicApiSurface": [
+    "Mastra - Core framework class",
+    "Agent - Autonomous agent with tools and memory",
+    "Workflow - Graph-based workflow execution",
+    "createTool - Tool creation helper",
+    "createAgent - Agent creation helper",
+    "createWorkflow - Workflow creation helper",
+    "MastraServer - HTTP server for agents and workflows",
+    "MCPServer - Model Context Protocol server",
+    "Storage interfaces (MastraCompositeStore, MastraVector)",
+    "Memory classes (MastraMemory, Thread)",
+    "CLI commands: init, dev, build, deploy"
+  ]
+}
