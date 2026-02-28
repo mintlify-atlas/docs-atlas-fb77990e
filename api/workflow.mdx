@@ -1,0 +1,626 @@
+---
+title: 'Workflow'
+description: 'Type-safe workflow class for orchestrating multi-step processes with built-in error handling'
+---
+
+## Overview
+
+The `Workflow` class provides type-safe, composable task execution with built-in error handling, state management, and observability. Workflows are composed of steps that can be chained, parallelized, or conditionally executed.
+
+## Type Parameters
+
+<ParamField path="TEngineType" type="any" default="DefaultEngineType">
+  The execution engine type
+</ParamField>
+
+<ParamField path="TSteps" type="Step[]" default="Step[]">
+  Array of step types in the workflow
+</ParamField>
+
+<ParamField path="TWorkflowId" type="string" default="string">
+  The workflow identifier type
+</ParamField>
+
+<ParamField path="TState" type="any" default="unknown">
+  The workflow state type
+</ParamField>
+
+<ParamField path="TInput" type="any" default="unknown">
+  The workflow input type
+</ParamField>
+
+<ParamField path="TOutput" type="any" default="unknown">
+  The workflow output type
+</ParamField>
+
+<ParamField path="TPrevSchema" type="any" default="TInput">
+  The previous step's output schema type
+</ParamField>
+
+<ParamField path="TRequestContext" type="Record<string, any>" default="unknown">
+  The request context schema type
+</ParamField>
+
+## Creating Workflows
+
+### createWorkflow
+
+```typescript
+createWorkflow<TWorkflowId, TState, TInput, TOutput, TSteps, TRequestContext>(
+  params: WorkflowConfig<TWorkflowId, TState, TInput, TOutput, TSteps, TRequestContext>
+): Workflow<DefaultEngineType, TSteps, TWorkflowId, TState, TInput, TOutput, TInput, TRequestContext>
+```
+
+Creates a new workflow with the specified configuration.
+
+<ParamField path="params" type="WorkflowConfig" required>
+  Workflow configuration
+
+  <Expandable title="properties">
+    <ParamField path="id" type="string" required>
+      Unique identifier for the workflow
+    </ParamField>
+
+    <ParamField path="inputSchema" type="SchemaWithValidation<TInput>" required>
+      Zod schema defining the input structure
+    </ParamField>
+
+    <ParamField path="outputSchema" type="SchemaWithValidation<TOutput>" required>
+      Zod schema defining the output structure
+    </ParamField>
+
+    <ParamField path="stateSchema" type="SchemaWithValidation<TState>" optional>
+      Zod schema for workflow state
+    </ParamField>
+
+    <ParamField path="requestContextSchema" type="SchemaWithValidation<TRequestContext>" optional>
+      Zod schema for request context validation
+    </ParamField>
+
+    <ParamField path="description" type="string" optional>
+      Description of what the workflow does
+    </ParamField>
+
+    <ParamField path="mastra" type="Mastra" optional>
+      Reference to the Mastra runtime instance
+    </ParamField>
+
+    <ParamField path="steps" type="TSteps" optional>
+      Pre-defined steps for the workflow
+    </ParamField>
+
+    <ParamField path="executionEngine" type="ExecutionEngine" optional>
+      Custom execution engine
+    </ParamField>
+
+    <ParamField path="retryConfig" type="{ attempts?: number; delay?: number }" optional>
+      Retry configuration for failed steps
+    </ParamField>
+
+    <ParamField path="type" type="'default' | 'processor'" optional default="'default'">
+      Type of workflow - 'processor' for processor workflows, 'default' otherwise
+    </ParamField>
+
+    <ParamField path="options" type="WorkflowOptions" optional>
+      Additional workflow options
+      <Expandable title="properties">
+        <ParamField path="tracingPolicy" type="TracingPolicy" optional>
+          Policy for trace generation
+        </ParamField>
+        <ParamField path="validateInputs" type="boolean" optional default="true">
+          Whether to validate inputs with schemas
+        </ParamField>
+        <ParamField path="shouldPersistSnapshot" type="(params: { stepResults: Record<string, StepResult>; workflowStatus: WorkflowRunStatus }) => boolean" optional>
+          Function to determine if snapshots should be persisted
+        </ParamField>
+        <ParamField path="onFinish" type="(result: WorkflowFinishCallbackResult) => Promise<void> | void" optional>
+          Called when workflow execution completes (success, failed, suspended, or tripwire)
+        </ParamField>
+        <ParamField path="onError" type="(errorInfo: WorkflowErrorCallbackInfo) => Promise<void> | void" optional>
+          Called only when workflow execution fails (failed or tripwire status)
+        </ParamField>
+      </Expandable>
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ResponseField name="workflow" type="Workflow">
+  A new workflow builder instance
+</ResponseField>
+
+## Properties
+
+<ResponseField name="id" type="string">
+  The unique identifier for the workflow
+</ResponseField>
+
+<ResponseField name="description" type="string | undefined">
+  Description of the workflow
+</ResponseField>
+
+<ResponseField name="inputSchema" type="SchemaWithValidation<TInput>">
+  Schema for validating input
+</ResponseField>
+
+<ResponseField name="outputSchema" type="SchemaWithValidation<TOutput>">
+  Schema for validating output
+</ResponseField>
+
+<ResponseField name="stateSchema" type="SchemaWithValidation<TState> | undefined">
+  Schema for workflow state
+</ResponseField>
+
+<ResponseField name="requestContextSchema" type="SchemaWithValidation<TRequestContext> | undefined">
+  Schema for request context
+</ResponseField>
+
+<ResponseField name="steps" type="Record<string, StepWithComponent>">
+  The steps in the workflow
+</ResponseField>
+
+<ResponseField name="engineType" type="WorkflowEngineType">
+  The execution engine type (always 'default')
+</ResponseField>
+
+<ResponseField name="type" type="'default' | 'processor'">
+  Type of workflow
+</ResponseField>
+
+<ResponseField name="committed" type="boolean">
+  Whether the workflow has been committed (finalized)
+</ResponseField>
+
+<ResponseField name="retryConfig" type="{ attempts?: number; delay?: number }">
+  Retry configuration
+</ResponseField>
+
+<ResponseField name="mastra" type="Mastra | undefined">
+  The Mastra instance
+</ResponseField>
+
+<ResponseField name="options" type="WorkflowOptions">
+  Workflow options including tracing and callbacks
+</ResponseField>
+
+## Methods
+
+### Building Workflows
+
+#### then
+
+```typescript
+then<TStep extends Step>(
+  step: TStep
+): Workflow<...>
+```
+
+Adds a sequential step to the workflow.
+
+<ParamField path="step" type="Step" required>
+  The step to add to the workflow chain
+</ParamField>
+
+<ResponseField name="workflow" type="Workflow">
+  The workflow builder for method chaining
+</ResponseField>
+
+#### parallel
+
+```typescript
+parallel<TSteps extends Step[]>(
+  ...steps: TSteps
+): Workflow<...>
+```
+
+Adds steps that execute in parallel.
+
+<ParamField path="steps" type="Step[]" required>
+  The steps to execute in parallel
+</ParamField>
+
+<ResponseField name="workflow" type="Workflow">
+  The workflow builder for method chaining
+</ResponseField>
+
+#### branch
+
+```typescript
+branch<TSteps extends Step[]>(config: {
+  conditions: ConditionFunction[];
+  steps: TSteps;
+}): Workflow<...>
+```
+
+Adds conditional branching to the workflow.
+
+<ParamField path="config" type="object" required>
+  Branch configuration
+  <Expandable title="properties">
+    <ParamField path="conditions" type="ConditionFunction[]" required>
+      Array of condition functions that determine which step to execute
+    </ParamField>
+    <ParamField path="steps" type="Step[]" required>
+      Steps to potentially execute (one per condition)
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ResponseField name="workflow" type="Workflow">
+  The workflow builder for method chaining
+</ResponseField>
+
+#### loop
+
+```typescript
+loop<TStep extends Step>(config: {
+  step: TStep;
+  condition: LoopConditionFunction;
+  type: 'dowhile' | 'dountil';
+}): Workflow<...>
+```
+
+Adds a loop to the workflow.
+
+<ParamField path="config" type="object" required>
+  Loop configuration
+  <Expandable title="properties">
+    <ParamField path="step" type="Step" required>
+      The step to execute in the loop
+    </ParamField>
+    <ParamField path="condition" type="LoopConditionFunction" required>
+      Condition function that determines if the loop should continue
+    </ParamField>
+    <ParamField path="type" type="'dowhile' | 'dountil'" required>
+      Loop type: 'dowhile' continues while condition is true, 'dountil' continues until condition is true
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ResponseField name="workflow" type="Workflow">
+  The workflow builder for method chaining
+</ResponseField>
+
+#### foreach
+
+```typescript
+foreach<TStep extends Step>(config: {
+  step: TStep;
+  concurrency?: number;
+}): Workflow<...>
+```
+
+Adds a foreach loop that iterates over array items.
+
+<ParamField path="config" type="object" required>
+  Foreach configuration
+  <Expandable title="properties">
+    <ParamField path="step" type="Step" required>
+      The step to execute for each item
+    </ParamField>
+    <ParamField path="concurrency" type="number" optional default="1">
+      Number of concurrent executions
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ResponseField name="workflow" type="Workflow">
+  The workflow builder for method chaining
+</ResponseField>
+
+#### sleep
+
+```typescript
+sleep(config: {
+  id: string;
+  duration?: number;
+  fn?: ExecuteFunction;
+}): Workflow<...>
+```
+
+Adds a sleep/delay step to the workflow.
+
+<ParamField path="config" type="object" required>
+  Sleep configuration
+  <Expandable title="properties">
+    <ParamField path="id" type="string" required>
+      Unique identifier for the sleep step
+    </ParamField>
+    <ParamField path="duration" type="number" optional>
+      Duration in milliseconds to sleep
+    </ParamField>
+    <ParamField path="fn" type="ExecuteFunction" optional>
+      Optional function to compute dynamic sleep duration
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ResponseField name="workflow" type="Workflow">
+  The workflow builder for method chaining
+</ResponseField>
+
+#### sleepUntil
+
+```typescript
+sleepUntil(config: {
+  id: string;
+  date?: Date;
+  fn?: ExecuteFunction;
+}): Workflow<...>
+```
+
+Adds a sleep until specific date/time step.
+
+<ParamField path="config" type="object" required>
+  Sleep until configuration
+  <Expandable title="properties">
+    <ParamField path="id" type="string" required>
+      Unique identifier for the sleep step
+    </ParamField>
+    <ParamField path="date" type="Date" optional>
+      Date to sleep until
+    </ParamField>
+    <ParamField path="fn" type="ExecuteFunction" optional>
+      Optional function to compute dynamic target date
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ResponseField name="workflow" type="Workflow">
+  The workflow builder for method chaining
+</ResponseField>
+
+#### commit
+
+```typescript
+commit(): Workflow<...>
+```
+
+Finalizes the workflow and makes it executable.
+
+<ResponseField name="workflow" type="Workflow">
+  The finalized workflow ready for execution
+</ResponseField>
+
+### Executing Workflows
+
+#### createRun
+
+```typescript
+createRun(options: {
+  runId?: string;
+  resourceId?: string;
+  requestContext?: RequestContext;
+}): Promise<Run>
+```
+
+Creates a new workflow run instance.
+
+<ParamField path="options" type="object" optional>
+  Run creation options
+  <Expandable title="properties">
+    <ParamField path="runId" type="string" optional>
+      Custom run ID (auto-generated if not provided)
+    </ParamField>
+    <ParamField path="resourceId" type="string" optional>
+      Resource ID for multi-tenant scenarios
+    </ParamField>
+    <ParamField path="requestContext" type="RequestContext" optional>
+      Request context for the run
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ResponseField name="run" type="Run">
+  A new workflow run instance
+</ResponseField>
+
+#### execute
+
+```typescript
+execute(params: {
+  inputData: TInput;
+  initialState?: TState;
+  requestContext?: RequestContext;
+  resourceId?: string;
+  runId?: string;
+  tracingOptions?: TracingOptions;
+}): Promise<WorkflowResult<TOutput>>
+```
+
+Executes the workflow with the given input and returns the result.
+
+<ParamField path="params" type="object" required>
+  Execution parameters
+  <Expandable title="properties">
+    <ParamField path="inputData" type="TInput" required>
+      Input data for the workflow
+    </ParamField>
+    <ParamField path="initialState" type="TState" optional>
+      Initial workflow state
+    </ParamField>
+    <ParamField path="requestContext" type="RequestContext" optional>
+      Request context
+    </ParamField>
+    <ParamField path="resourceId" type="string" optional>
+      Resource ID for multi-tenant scenarios
+    </ParamField>
+    <ParamField path="runId" type="string" optional>
+      Custom run ID
+    </ParamField>
+    <ParamField path="tracingOptions" type="TracingOptions" optional>
+      Tracing configuration
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ResponseField name="result" type="WorkflowResult<TOutput>">
+  The workflow execution result
+</ResponseField>
+
+#### stream
+
+```typescript
+stream(params: {
+  inputData: TInput;
+  initialState?: TState;
+  requestContext?: RequestContext;
+  resourceId?: string;
+  runId?: string;
+  tracingOptions?: TracingOptions;
+}): Promise<MastraWorkflowStream>
+```
+
+Executes the workflow and streams the results.
+
+<ParamField path="params" type="object" required>
+  Same as execute parameters
+</ParamField>
+
+<ResponseField name="stream" type="MastraWorkflowStream">
+  A stream of workflow execution events
+</ResponseField>
+
+### Workflow Management
+
+#### listWorkflowRuns
+
+```typescript
+listWorkflowRuns(params?: StorageListWorkflowRunsInput): Promise<WorkflowRuns>
+```
+
+Lists workflow runs with optional filtering.
+
+<ParamField path="params" type="StorageListWorkflowRunsInput" optional>
+  Filter parameters
+  <Expandable title="properties">
+    <ParamField path="status" type="WorkflowRunStatus" optional>
+      Filter by status
+    </ParamField>
+    <ParamField path="fromDate" type="Date" optional>
+      Filter runs created after this date
+    </ParamField>
+    <ParamField path="toDate" type="Date" optional>
+      Filter runs created before this date
+    </ParamField>
+    <ParamField path="resourceId" type="string" optional>
+      Filter by resource ID
+    </ParamField>
+    <ParamField path="page" type="number" optional>
+      Page number for pagination
+    </ParamField>
+    <ParamField path="perPage" type="number | false" optional>
+      Items per page, or false to fetch all
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ResponseField name="runs" type="WorkflowRuns">
+  Object containing `runs` array and `total` count
+</ResponseField>
+
+#### getWorkflowRunById
+
+```typescript
+getWorkflowRunById(params: {
+  runId: string;
+  fields?: WorkflowStateField[];
+}): Promise<WorkflowState | null>
+```
+
+Gets a specific workflow run by ID.
+
+<ParamField path="params" type="object" required>
+  Query parameters
+  <Expandable title="properties">
+    <ParamField path="runId" type="string" required>
+      The run ID to retrieve
+    </ParamField>
+    <ParamField path="fields" type="WorkflowStateField[]" optional>
+      Optional fields to include: 'result', 'error', 'payload', 'steps', 'activeStepsPath', 'serializedStepGraph'
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ResponseField name="state" type="WorkflowState | null">
+  The workflow run state, or null if not found
+</ResponseField>
+
+#### deleteWorkflowRun
+
+```typescript
+deleteWorkflowRun(runId: string): Promise<void>
+```
+
+Deletes a workflow run.
+
+<ParamField path="runId" type="string" required>
+  The run ID to delete
+</ParamField>
+
+### Serialization
+
+#### serialize
+
+```typescript
+serialize(): WorkflowInfo
+```
+
+Serializes the workflow to a JSON-compatible format.
+
+<ResponseField name="info" type="WorkflowInfo">
+  Serialized workflow information including steps, schemas, and configuration
+</ResponseField>
+
+## Example
+
+```typescript
+import { createWorkflow, createStep } from '@mastra/core/workflows';
+import { z } from 'zod';
+
+// Define a workflow
+const processDataWorkflow = createWorkflow({
+  id: 'process-data',
+  description: 'Processes user data through multiple steps',
+  inputSchema: z.object({
+    userId: z.string(),
+    data: z.any()
+  }),
+  outputSchema: z.object({
+    processed: z.boolean(),
+    result: z.any()
+  })
+})
+  .then(
+    createStep({
+      id: 'validate',
+      description: 'Validate input data',
+      inputSchema: z.object({ userId: z.string(), data: z.any() }),
+      outputSchema: z.object({ valid: z.boolean() }),
+      execute: async ({ inputData }) => {
+        return { valid: true };
+      }
+    })
+  )
+  .then(
+    createStep({
+      id: 'transform',
+      description: 'Transform data',
+      inputSchema: z.object({ valid: z.boolean() }),
+      outputSchema: z.object({ transformed: z.any() }),
+      execute: async ({ inputData }) => {
+        return { transformed: { ...inputData, timestamp: Date.now() } };
+      }
+    })
+  )
+  .commit();
+
+// Execute the workflow
+const result = await processDataWorkflow.execute({
+  inputData: {
+    userId: '123',
+    data: { name: 'John' }
+  }
+});
+
+console.log(result); // { processed: true, result: ... }
+```

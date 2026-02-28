@@ -1,0 +1,319 @@
+---
+title: "Workflow Steps"
+description: "Learn how to define workflow steps with schemas, execute functions, and step configuration"
+---
+
+Steps are the fundamental building blocks of Mastra workflows. Each step is a unit of work with defined inputs, outputs, and an execute function.
+
+## Creating Steps
+
+Use `createStep` to define a workflow step:
+
+```typescript
+import { createStep } from '@mastra/core';
+import { z } from 'zod';
+
+const processDataStep = createStep({
+  id: 'process-data',
+  description: 'Processes user data and returns results',
+  inputSchema: z.object({
+    userId: z.string(),
+    data: z.array(z.string()),
+  }),
+  outputSchema: z.object({
+    processedCount: z.number(),
+    results: z.array(z.string()),
+  }),
+  execute: async ({ inputData }) => {
+    const results = inputData.data.map(item => item.toUpperCase());
+    return {
+      processedCount: results.length,
+      results,
+    };
+  },
+});
+```
+
+## Step Configuration
+
+<ParamField path="id" type="string" required>
+  Unique identifier for the step within the workflow
+</ParamField>
+
+<ParamField path="inputSchema" type="ZodSchema" required>
+  Zod schema defining the step's input structure
+</ParamField>
+
+<ParamField path="outputSchema" type="ZodSchema" required>
+  Zod schema defining the step's output structure
+</ParamField>
+
+<ParamField path="execute" type="function" required>
+  Async function that performs the step's work. Receives execution parameters and returns output matching `outputSchema`.
+</ParamField>
+
+<ParamField path="description" type="string">
+  Human-readable description of what the step does
+</ParamField>
+
+<ParamField path="stateSchema" type="ZodSchema">
+  Zod schema for step-specific state (must be a subset of workflow state)
+</ParamField>
+
+<ParamField path="resumeSchema" type="ZodSchema">
+  Zod schema for data provided when resuming a suspended step
+</ParamField>
+
+<ParamField path="suspendSchema" type="ZodSchema">
+  Zod schema for data provided when suspending the step
+</ParamField>
+
+<ParamField path="requestContextSchema" type="ZodSchema">
+  Zod schema for validating request context values
+</ParamField>
+
+<ParamField path="retries" type="number">
+  Number of retry attempts if the step fails
+</ParamField>
+
+<ParamField path="metadata" type="Record<string, any>">
+  Custom metadata attached to the step
+</ParamField>
+
+## Execute Function Parameters
+
+The `execute` function receives a comprehensive context object:
+
+```typescript
+const step = createStep({
+  id: 'my-step',
+  inputSchema: z.object({ input: z.string() }),
+  outputSchema: z.object({ output: z.string() }),
+  execute: async ({
+    inputData,        // Validated input matching inputSchema
+    state,            // Shared workflow state
+    setState,         // Function to update workflow state
+    runId,            // Unique workflow run ID
+    workflowId,       // Workflow identifier
+    mastra,           // Mastra instance
+    requestContext,   // Request-scoped context
+    getStepResult,    // Get output from previous steps
+    getInitData,      // Get workflow input data
+    suspend,          // Suspend the workflow
+    resumeData,       // Data from resume (if applicable)
+    abort,            // Abort execution
+    retryCount,       // Current retry attempt
+    abortSignal,      // AbortSignal for cancellation
+    writer,           // Stream writer for custom events
+  }) => {
+    // Step logic here
+    return { output: 'result' };
+  },
+});
+```
+
+### Key Parameters
+
+<ResponseField name="inputData" type="T">
+  The validated input data for this step, matching the `inputSchema`
+</ResponseField>
+
+<ResponseField name="state" type="Record<string, any>">
+  The current workflow state, shared across all steps
+</ResponseField>
+
+<ResponseField name="setState" type="function">
+  Async function to update the workflow state: `await setState(newState)`
+</ResponseField>
+
+<ResponseField name="getStepResult" type="function">
+  Get the output from a previous step by ID or step reference:
+  ```typescript
+  const prevResult = getStepResult('step-id');
+  const typedResult = getStepResult(myStep); // Type-safe
+  ```
+</ResponseField>
+
+<ResponseField name="getInitData" type="function">
+  Get the original workflow input data
+</ResponseField>
+
+<ResponseField name="suspend" type="function">
+  Suspend the workflow for human-in-the-loop or async operations (see [Suspend & Resume](/workflows/suspend-resume))
+</ResponseField>
+
+<ResponseField name="mastra" type="Mastra">
+  Access to the Mastra instance for integrations, memory, agents, etc.
+</ResponseField>
+
+<ResponseField name="requestContext" type="RequestContext">
+  Request-scoped context for accessing user/tenant data:
+  ```typescript
+  const userId = requestContext.get('userId');
+  ```
+</ResponseField>
+
+## Creating Steps from Agents
+
+You can create steps directly from Mastra agents:
+
+```typescript
+import { Agent, createStep } from '@mastra/core';
+import { openai } from '@ai-sdk/openai';
+
+const myAgent = new Agent({
+  id: 'summarizer',
+  model: openai('gpt-4'),
+  instructions: 'Summarize the provided text concisely.',
+});
+
+// Create a step from the agent
+const summarizeStep = createStep(myAgent);
+
+// With structured output
+const structuredStep = createStep(myAgent, {
+  structuredOutput: {
+    schema: z.object({
+      summary: z.string(),
+      keyPoints: z.array(z.string()),
+    }),
+  },
+});
+```
+
+Agent steps automatically have:
+- Input schema: `{ prompt: string }`
+- Output schema: `{ text: string }` (or your structured output schema)
+
+## Creating Steps from Tools
+
+Mastra tools can be converted into workflow steps:
+
+```typescript
+import { Tool, createStep } from '@mastra/core';
+
+const fetchDataTool = new Tool({
+  id: 'fetch-user-data',
+  description: 'Fetches user data from API',
+  inputSchema: z.object({ userId: z.string() }),
+  outputSchema: z.object({ 
+    name: z.string(),
+    email: z.string(),
+  }),
+  execute: async ({ context, inputData }) => {
+    const response = await fetch(`/api/users/${inputData.userId}`);
+    return response.json();
+  },
+});
+
+const fetchStep = createStep(fetchDataTool);
+```
+
+## Accessing Previous Step Results
+
+Steps can access outputs from any previous step:
+
+```typescript
+const step1 = createStep({
+  id: 'fetch-data',
+  inputSchema: z.object({ id: z.string() }),
+  outputSchema: z.object({ data: z.string() }),
+  execute: async ({ inputData }) => {
+    return { data: `fetched-${inputData.id}` };
+  },
+});
+
+const step2 = createStep({
+  id: 'process-data',
+  inputSchema: z.object({ data: z.string() }),
+  outputSchema: z.object({ result: z.string() }),
+  execute: async ({ inputData, getStepResult }) => {
+    // Get result from step1
+    const fetchedData = getStepResult('fetch-data');
+    
+    // Or use type-safe reference
+    const typedData = getStepResult(step1);
+    
+    return { result: `processed-${inputData.data}` };
+  },
+});
+```
+
+## State Management in Steps
+
+Steps can read and update workflow state:
+
+```typescript
+const counterStep = createStep({
+  id: 'increment-counter',
+  inputSchema: z.object({ value: z.number() }),
+  outputSchema: z.object({ newCount: z.number() }),
+  execute: async ({ inputData, state, setState }) => {
+    const currentCount = (state.counter || 0) as number;
+    const newCount = currentCount + inputData.value;
+    
+    // Update state
+    await setState({
+      ...state,
+      counter: newCount,
+      lastUpdated: new Date().toISOString(),
+    });
+    
+    return { newCount };
+  },
+});
+```
+
+## Error Handling and Retries
+
+Steps support automatic retries on failure:
+
+```typescript
+const apiStep = createStep({
+  id: 'call-external-api',
+  inputSchema: z.object({ endpoint: z.string() }),
+  outputSchema: z.object({ data: z.any() }),
+  retries: 3, // Retry up to 3 times on failure
+  execute: async ({ inputData, retryCount }) => {
+    console.log(`Attempt ${retryCount + 1}`);
+    
+    const response = await fetch(inputData.endpoint);
+    if (!response.ok) {
+      throw new Error(`API call failed: ${response.status}`);
+    }
+    
+    return { data: await response.json() };
+  },
+});
+```
+
+## Step Metadata
+
+Attach custom metadata to steps for tracking and observability:
+
+```typescript
+const step = createStep({
+  id: 'my-step',
+  inputSchema: z.object({ input: z.string() }),
+  outputSchema: z.object({ output: z.string() }),
+  metadata: {
+    category: 'data-processing',
+    owner: 'data-team',
+    version: '1.0.0',
+  },
+  execute: async ({ inputData }) => {
+    return { output: inputData.input };
+  },
+});
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Control Flow" icon="code-branch" href="/workflows/control-flow">
+    Learn about .then(), .branch(), and .parallel()
+  </Card>
+  <Card title="Suspend & Resume" icon="pause" href="/workflows/suspend-resume">
+    Implement human-in-the-loop workflows
+  </Card>
+</CardGroup>

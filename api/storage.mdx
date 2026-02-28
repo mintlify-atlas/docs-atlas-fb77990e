@@ -1,0 +1,395 @@
+---
+title: 'MastraCompositeStore'
+description: 'Interface for storage providers with standardized methods for persisting data'
+---
+
+## Overview
+
+`MastraCompositeStore` is the interface that all storage providers must implement. It provides standardized methods for persisting threads, messages, workflow runs, agents, and other data.
+
+## Type Definition
+
+```typescript
+interface MastraCompositeStore {
+  // Thread operations
+  getThreadById(threadId: string): Promise<StorageThreadType | null>;
+  listThreads(args: StorageListThreadsInput): Promise<StorageListThreadsOutput>;
+  saveThread(thread: StorageThreadType): Promise<StorageThreadType>;
+  deleteThread(threadId: string): Promise<void>;
+  cloneThread?(input: StorageCloneThreadInput): Promise<StorageCloneThreadOutput>;
+  
+  // Message operations
+  listMessages(args: StorageListMessagesInput): Promise<StorageListMessagesOutput>;
+  listMessagesByResourceId?(args: StorageListMessagesByResourceIdInput): Promise<StorageListMessagesOutput>;
+  saveMessages(messages: MastraDBMessage[]): Promise<MastraDBMessage[]>;
+  deleteMessage?(input: MessageDeleteInput): Promise<void>;
+  
+  // Workflow operations
+  saveWorkflowRun(run: StorageWorkflowRun): Promise<void>;
+  getWorkflowRunById(runId: string, fields?: WorkflowStateField[]): Promise<WorkflowState | null>;
+  listWorkflowRuns(input?: StorageListWorkflowRunsInput): Promise<WorkflowRuns>;
+  deleteWorkflowRun(runId: string): Promise<void>;
+  
+  // Agent operations (for stored agents)
+  createAgent?(input: StorageCreateAgentInput): Promise<StorageResolvedAgentType>;
+  getAgentByIdResolved?(id: string): Promise<StorageResolvedAgentType | null>;
+  updateAgent?(input: StorageUpdateAgentInput): Promise<StorageResolvedAgentType>;
+  deleteAgent?(id: string): Promise<void>;
+  listAgentsResolved?(input?: StorageListAgentsInput): Promise<StorageListAgentsOutput>;
+  
+  // Initialization
+  init?(): Promise<void>;
+}
+```
+
+## Thread Methods
+
+### getThreadById
+
+```typescript
+getThreadById(threadId: string): Promise<StorageThreadType | null>
+```
+
+Retrieves a specific thread by its ID.
+
+<ParamField path="threadId" type="string" required>
+  The unique identifier of the thread
+</ParamField>
+
+<ResponseField name="thread" type="StorageThreadType | null">
+  The thread or null if not found
+</ResponseField>
+
+### listThreads
+
+```typescript
+listThreads(args: StorageListThreadsInput): Promise<StorageListThreadsOutput>
+```
+
+Lists threads with optional filtering.
+
+<ParamField path="args" type="StorageListThreadsInput" required>
+  Query parameters including filters, pagination, and ordering
+</ParamField>
+
+<ResponseField name="result" type="StorageListThreadsOutput">
+  Paginated thread results
+</ResponseField>
+
+### saveThread
+
+```typescript
+saveThread(thread: StorageThreadType): Promise<StorageThreadType>
+```
+
+Saves or updates a thread.
+
+<ParamField path="thread" type="StorageThreadType" required>
+  The thread data to save
+</ParamField>
+
+<ResponseField name="thread" type="StorageThreadType">
+  The saved thread
+</ResponseField>
+
+### deleteThread
+
+```typescript
+deleteThread(threadId: string): Promise<void>
+```
+
+Deletes a thread and all its messages.
+
+<ParamField path="threadId" type="string" required>
+  The ID of the thread to delete
+</ParamField>
+
+### cloneThread (optional)
+
+```typescript
+cloneThread?(input: StorageCloneThreadInput): Promise<StorageCloneThreadOutput>
+```
+
+Clones a thread with optional message filtering.
+
+<ParamField path="input" type="StorageCloneThreadInput" required>
+  Clone configuration including source thread ID, filters, and options
+</ParamField>
+
+<ResponseField name="result" type="StorageCloneThreadOutput">
+  The cloned thread and messages
+</ResponseField>
+
+## Message Methods
+
+### listMessages
+
+```typescript
+listMessages(args: StorageListMessagesInput): Promise<StorageListMessagesOutput>
+```
+
+Lists messages for specific thread(s).
+
+<ParamField path="args" type="StorageListMessagesInput" required>
+  Query parameters including thread ID(s), pagination, and filters
+</ParamField>
+
+<ResponseField name="result" type="StorageListMessagesOutput">
+  Paginated message results
+</ResponseField>
+
+### listMessagesByResourceId (optional)
+
+```typescript
+listMessagesByResourceId?(args: StorageListMessagesByResourceIdInput): Promise<StorageListMessagesOutput>
+```
+
+Lists all messages for a resource ID across all threads.
+
+<ParamField path="args" type="StorageListMessagesByResourceIdInput" required>
+  Query parameters including resource ID, pagination, and filters
+</ParamField>
+
+<ResponseField name="result" type="StorageListMessagesOutput">
+  Paginated message results
+</ResponseField>
+
+### saveMessages
+
+```typescript
+saveMessages(messages: MastraDBMessage[]): Promise<MastraDBMessage[]>
+```
+
+Saves an array of messages.
+
+<ParamField path="messages" type="MastraDBMessage[]" required>
+  Array of messages to save
+</ParamField>
+
+<ResponseField name="messages" type="MastraDBMessage[]">
+  The saved messages
+</ResponseField>
+
+### deleteMessage (optional)
+
+```typescript
+deleteMessage?(input: MessageDeleteInput): Promise<void>
+```
+
+Deletes a specific message.
+
+<ParamField path="input" type="MessageDeleteInput" required>
+  Message ID and thread ID
+</ParamField>
+
+## Workflow Methods
+
+### saveWorkflowRun
+
+```typescript
+saveWorkflowRun(run: StorageWorkflowRun): Promise<void>
+```
+
+Saves a workflow run snapshot.
+
+<ParamField path="run" type="StorageWorkflowRun" required>
+  The workflow run data to save
+</ParamField>
+
+### getWorkflowRunById
+
+```typescript
+getWorkflowRunById(runId: string, fields?: WorkflowStateField[]): Promise<WorkflowState | null>
+```
+
+Retrieves a workflow run by ID.
+
+<ParamField path="runId" type="string" required>
+  The workflow run ID
+</ParamField>
+
+<ParamField path="fields" type="WorkflowStateField[]" optional>
+  Optional fields to include: 'result', 'error', 'payload', 'steps', 'activeStepsPath', 'serializedStepGraph'
+</ParamField>
+
+<ResponseField name="state" type="WorkflowState | null">
+  The workflow run state or null if not found
+</ResponseField>
+
+### listWorkflowRuns
+
+```typescript
+listWorkflowRuns(input?: StorageListWorkflowRunsInput): Promise<WorkflowRuns>
+```
+
+Lists workflow runs with optional filtering.
+
+<ParamField path="input" type="StorageListWorkflowRunsInput" optional>
+  Query parameters including workflow name, date range, status, and pagination
+</ParamField>
+
+<ResponseField name="runs" type="WorkflowRuns">
+  Object containing `runs` array and `total` count
+</ResponseField>
+
+### deleteWorkflowRun
+
+```typescript
+deleteWorkflowRun(runId: string): Promise<void>
+```
+
+Deletes a workflow run.
+
+<ParamField path="runId" type="string" required>
+  The workflow run ID to delete
+</ParamField>
+
+## Agent Methods (Optional)
+
+These methods are optional and only needed for storage providers that support stored agents.
+
+### createAgent
+
+```typescript
+createAgent?(input: StorageCreateAgentInput): Promise<StorageResolvedAgentType>
+```
+
+Creates a new stored agent.
+
+<ParamField path="input" type="StorageCreateAgentInput" required>
+  Agent configuration including id, name, instructions, model, tools, etc.
+</ParamField>
+
+<ResponseField name="agent" type="StorageResolvedAgentType">
+  The created agent with resolved configuration
+</ResponseField>
+
+### getAgentByIdResolved
+
+```typescript
+getAgentByIdResolved?(id: string): Promise<StorageResolvedAgentType | null>
+```
+
+Retrieves a stored agent by ID with resolved configuration.
+
+<ParamField path="id" type="string" required>
+  The agent ID
+</ParamField>
+
+<ResponseField name="agent" type="StorageResolvedAgentType | null">
+  The agent or null if not found
+</ResponseField>
+
+### updateAgent
+
+```typescript
+updateAgent?(input: StorageUpdateAgentInput): Promise<StorageResolvedAgentType>
+```
+
+Updates a stored agent.
+
+<ParamField path="input" type="StorageUpdateAgentInput" required>
+  Agent update data including id and fields to update
+</ParamField>
+
+<ResponseField name="agent" type="StorageResolvedAgentType">
+  The updated agent with resolved configuration
+</ResponseField>
+
+### deleteAgent
+
+```typescript
+deleteAgent?(id: string): Promise<void>
+```
+
+Deletes a stored agent.
+
+<ParamField path="id" type="string" required>
+  The agent ID to delete
+</ParamField>
+
+### listAgentsResolved
+
+```typescript
+listAgentsResolved?(input?: StorageListAgentsInput): Promise<StorageListAgentsOutput>
+```
+
+Lists stored agents with optional filtering.
+
+<ParamField path="input" type="StorageListAgentsInput" optional>
+  Query parameters including filters and pagination
+</ParamField>
+
+<ResponseField name="result" type="StorageListAgentsOutput">
+  Paginated agent results
+</ResponseField>
+
+## Initialization
+
+### init
+
+```typescript
+init?(): Promise<void>
+```
+
+Optional initialization method called when storage is first used. Use this to set up database schemas, create tables, or establish connections.
+
+## Available Storage Providers
+
+Mastra provides several storage providers out of the box:
+
+- `@mastra/libsql` - LibSQL/Turso database storage
+- `@mastra/postgres` - PostgreSQL storage
+- `@mastra/upstash` - Upstash Redis storage
+- `@mastra/memory` - In-memory storage (development only)
+
+## Example Usage
+
+```typescript
+import { LibSQLStore } from '@mastra/libsql';
+import { Mastra } from '@mastra/core';
+import { Memory } from '@mastra/memory';
+
+// Create storage instance
+const storage = new LibSQLStore({
+  id: 'mastra-storage',
+  url: process.env.DATABASE_URL || ':memory:'
+});
+
+// Initialize storage (if needed)
+await storage.init?.();
+
+// Use with Mastra
+const mastra = new Mastra({
+  storage,
+  agents: { /* ... */ },
+  workflows: { /* ... */ }
+});
+
+// Use with Memory
+const memory = new Memory({
+  name: 'conversation-memory',
+  storage
+});
+
+// Thread operations
+const thread = await storage.saveThread({
+  id: 'thread-123',
+  title: 'Support Conversation',
+  resourceId: 'user-456',
+  createdAt: new Date(),
+  updatedAt: new Date()
+});
+
+// Message operations
+const messages = await storage.listMessages({
+  threadId: 'thread-123',
+  perPage: 50
+});
+
+// Workflow operations
+const runs = await storage.listWorkflowRuns({
+  workflowName: 'data-processor',
+  status: 'success'
+});
+```

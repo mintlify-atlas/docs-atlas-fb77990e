@@ -1,0 +1,570 @@
+---
+title: Document Chunking
+description: Split documents into semantically meaningful chunks for optimal retrieval
+---
+
+Chunking is the process of splitting documents into smaller, semantically meaningful pieces. Proper chunking is critical for RAG performance - chunks that are too large lose precision, while chunks that are too small lose context.
+
+## Chunking Strategies
+
+Mastra provides multiple strategies optimized for different content types:
+
+<CardGroup cols={2}>
+  <Card title="Recursive" icon="layer-group">
+    Hierarchically splits text using multiple separators. Best for general content.
+  </Card>
+  
+  <Card title="Markdown" icon="markdown">
+    Preserves markdown structure and headers. Ideal for documentation.
+  </Card>
+  
+  <Card title="HTML" icon="code">
+    Respects HTML structure and sections. Use for web content.
+  </Card>
+  
+  <Card title="Semantic" icon="brain">
+    Groups semantically related content. Best for narrative text.
+  </Card>
+  
+  <Card title="Code" icon="file-code">
+    Language-aware splitting. Preserves code structure.
+  </Card>
+  
+  <Card title="JSON" icon="brackets-curly">
+    Recursive JSON splitting. Handles nested structures.
+  </Card>
+</CardGroup>
+
+## Recursive Chunking (Default)
+
+Recursive chunking splits text using a hierarchy of separators:
+
+```typescript
+import { MDocument } from '@mastra/rag';
+
+const doc = MDocument.fromText(content);
+
+const chunks = await doc.chunk({
+  strategy: 'recursive',
+  maxSize: 1000,       // Maximum characters per chunk
+  overlap: 100,        // Characters of overlap between chunks
+  separatorPosition: 'end' // Where to place separator ('start' or 'end')
+});
+```
+
+<ParamField path="maxSize" type="number" default="1000">
+  Maximum chunk size in characters
+</ParamField>
+
+<ParamField path="overlap" type="number" default="200">
+  Number of characters to overlap between chunks
+</ParamField>
+
+<ParamField path="separators" type="string[]">
+  Custom separator hierarchy. Defaults to `['\n\n', '\n', ' ', '']`
+</ParamField>
+
+<ParamField path="separatorPosition" type="'start' | 'end'" default="'end'">
+  Where to place the separator in chunks
+</ParamField>
+
+## Language-Aware Chunking
+
+For code files, specify the language for syntax-aware chunking:
+
+```typescript
+const doc = MDocument.fromText(typescriptCode);
+
+const chunks = await doc.chunk({
+  strategy: 'recursive',
+  language: 'typescript',
+  maxSize: 1500,
+  overlap: 150
+});
+```
+
+Supported languages:
+
+<CodeGroup>
+```typescript TypeScript/JavaScript
+language: 'typescript' // or 'js'
+```
+
+```python Python
+language: 'python'
+```
+
+```go Go
+language: 'go'
+```
+
+```java Java
+language: 'java'
+```
+
+```rust Rust
+language: 'rust'
+```
+
+```cpp C++
+language: 'cpp'
+```
+</CodeGroup>
+
+See the [Language enum](https://github.com/mastra-ai/mastra/blob/main/packages/rag/src/document/types.ts#L10) for the full list.
+
+## Markdown Chunking
+
+Preserve markdown structure and hierarchy:
+
+```typescript
+const doc = MDocument.fromMarkdown(content);
+
+const chunks = await doc.chunk({
+  strategy: 'markdown',
+  maxSize: 1000,
+  overlap: 100,
+  headers: [
+    ['#', 'h1'],
+    ['##', 'h2'],
+    ['###', 'h3']
+  ],
+  returnEachLine: false,
+  stripHeaders: false
+});
+```
+
+<ParamField path="headers" type="[string, string][]">
+  Header patterns to preserve: `[markdown_prefix, header_name]`
+</ParamField>
+
+<ParamField path="returnEachLine" type="boolean" default="false">
+  Return each line as a separate chunk
+</ParamField>
+
+<ParamField path="stripHeaders" type="boolean" default="false">
+  Remove header markers from chunk text
+</ParamField>
+
+### Header Metadata
+
+Markdown chunking adds header hierarchy to metadata:
+
+```typescript
+const chunks = await doc.chunk({
+  strategy: 'markdown',
+  headers: [['#', 'h1'], ['##', 'h2']]
+});
+
+// Chunk metadata includes headers
+console.log(chunks[0].metadata);
+/*
+{
+  h1: "Getting Started",
+  h2: "Installation",
+  startIndex: 0
+}
+*/
+```
+
+## HTML Chunking
+
+Split HTML by semantic sections:
+
+```typescript
+const doc = MDocument.fromHTML(htmlContent);
+
+// By headers
+const chunks = await doc.chunk({
+  strategy: 'html',
+  headers: [
+    ['h1', 'Header 1'],
+    ['h2', 'Header 2']
+  ],
+  maxSize: 1000
+});
+
+// By sections
+const chunks = await doc.chunk({
+  strategy: 'html',
+  sections: [
+    ['article', 'Article'],
+    ['section', 'Section'],
+    ['div', 'Division']
+  ],
+  maxSize: 1000
+});
+```
+
+## Semantic Markdown Chunking
+
+Group semantically related content:
+
+```typescript
+const doc = MDocument.fromMarkdown(content);
+
+const chunks = await doc.chunk({
+  strategy: 'semantic-markdown',
+  maxSize: 800,
+  overlap: 80,
+  joinThreshold: 0.5, // Semantic similarity threshold
+  modelName: 'gpt-4', // For token counting
+  encodingName: 'cl100k_base'
+});
+```
+
+<ParamField path="joinThreshold" type="number" default="0.5">
+  Semantic similarity threshold (0-1) for joining chunks
+</ParamField>
+
+<ParamField path="modelName" type="TiktokenModel">
+  Model for token counting
+</ParamField>
+
+<ParamField path="encodingName" type="TiktokenEncoding">
+  Encoding for token counting
+</ParamField>
+
+## JSON Chunking
+
+Handle nested JSON structures:
+
+```typescript
+const doc = MDocument.fromJSON(jsonString);
+
+const chunks = await doc.chunk({
+  strategy: 'json',
+  maxSize: 2000,
+  minSize: 500,
+  ensureAscii: false,
+  convertLists: true
+});
+```
+
+<ParamField path="maxSize" type="number" required>
+  Maximum chunk size (required for JSON)
+</ParamField>
+
+<ParamField path="minSize" type="number">
+  Minimum chunk size before splitting
+</ParamField>
+
+<ParamField path="ensureAscii" type="boolean" default="false">
+  Escape non-ASCII characters
+</ParamField>
+
+<ParamField path="convertLists" type="boolean" default="false">
+  Convert lists to separate chunks
+</ParamField>
+
+## Token-Based Chunking
+
+Chunk by token count instead of characters:
+
+```typescript
+const doc = MDocument.fromText(content);
+
+const chunks = await doc.chunk({
+  strategy: 'token',
+  maxSize: 512,  // Max tokens
+  overlap: 50,   // Token overlap
+  modelName: 'gpt-4',
+  encodingName: 'cl100k_base'
+});
+```
+
+<Info>
+Token-based chunking is useful when you need precise token counts for embedding models with token limits.
+</Info>
+
+## Sentence Chunking
+
+Split by sentences while respecting size limits:
+
+```typescript
+const doc = MDocument.fromText(content);
+
+const chunks = await doc.chunk({
+  strategy: 'sentence',
+  maxSize: 1000,
+  minSize: 200,
+  targetSize: 500,
+  sentenceEnders: ['.', '!', '?'],
+  fallbackToWords: true,
+  fallbackToCharacters: true
+});
+```
+
+<ParamField path="maxSize" type="number" required>
+  Maximum chunk size
+</ParamField>
+
+<ParamField path="minSize" type="number">
+  Minimum chunk size
+</ParamField>
+
+<ParamField path="targetSize" type="number">
+  Target chunk size to aim for
+</ParamField>
+
+<ParamField path="sentenceEnders" type="string[]">
+  Characters that end sentences
+</ParamField>
+
+<ParamField path="fallbackToWords" type="boolean">
+  Fall back to word splitting if sentences are too long
+</ParamField>
+
+<ParamField path="fallbackToCharacters" type="boolean">
+  Fall back to character splitting if words are too long
+</ParamField>
+
+## Character Chunking
+
+Simple splitting by separator:
+
+```typescript
+const doc = MDocument.fromText(content);
+
+const chunks = await doc.chunk({
+  strategy: 'character',
+  maxSize: 1000,
+  separator: '\n\n',
+  isSeparatorRegex: false
+});
+```
+
+## Chunk Overlap
+
+Overlap maintains context between chunks:
+
+```typescript
+const chunks = await doc.chunk({
+  strategy: 'recursive',
+  maxSize: 1000,
+  overlap: 150 // 15% overlap
+});
+
+// Chunks have overlapping content
+// Chunk 1: characters 0-1000
+// Chunk 2: characters 850-1850 (150 char overlap)
+// Chunk 3: characters 1700-2700 (150 char overlap)
+```
+
+<Tip>
+**Recommended overlap**: 10-20% of chunk size. For example, with 1000 char chunks, use 100-200 overlap.
+</Tip>
+
+## Metadata Extraction
+
+Extract metadata during chunking:
+
+```typescript
+const doc = MDocument.fromMarkdown(content);
+
+const chunks = await doc.chunk({
+  strategy: 'markdown',
+  maxSize: 1000,
+  extract: {
+    title: true,
+    summary: {
+      model: 'openai/gpt-4o-mini',
+      maxTokens: 100
+    },
+    keywords: {
+      model: 'openai/gpt-4o-mini',
+      maxKeywords: 5
+    },
+    questions: {
+      model: 'openai/gpt-4o-mini',
+      maxQuestions: 3
+    }
+  }
+});
+
+// Chunks have enriched metadata
+console.log(chunks[0].metadata.title);
+console.log(chunks[0].metadata.summary);
+console.log(chunks[0].metadata.keywords);
+console.log(chunks[0].metadata.questions);
+```
+
+<Info>
+Metadata extraction runs **after** chunking, enriching each chunk with AI-generated context.
+</Info>
+
+## Custom Length Functions
+
+Use custom length calculations:
+
+```typescript
+import { countTokens } from './tokenizer';
+
+const chunks = await doc.chunk({
+  strategy: 'recursive',
+  maxSize: 500,
+  lengthFunction: (text) => countTokens(text)
+});
+```
+
+## Complete Chunking Pipeline
+
+Put it all together:
+
+```typescript
+import { MDocument } from '@mastra/rag';
+import { readFile } from 'fs/promises';
+
+// 1. Load document
+const content = await readFile('docs/guide.md', 'utf-8');
+const doc = MDocument.fromMarkdown(content, {
+  source: 'docs/guide.md',
+  category: 'documentation',
+  version: '1.0'
+});
+
+// 2. Chunk with metadata extraction
+const chunks = await doc.chunk({
+  strategy: 'markdown',
+  maxSize: 1000,
+  overlap: 100,
+  headers: [
+    ['#', 'h1'],
+    ['##', 'h2'],
+    ['###', 'h3']
+  ],
+  extract: {
+    title: true,
+    summary: { model: 'openai/gpt-4o-mini' },
+    keywords: { maxKeywords: 5 }
+  }
+});
+
+console.log(`Created ${chunks.length} chunks`);
+
+// 3. Access chunk data
+chunks.forEach((chunk, i) => {
+  console.log(`\nChunk ${i + 1}:`);
+  console.log(`Title: ${chunk.metadata.title}`);
+  console.log(`Summary: ${chunk.metadata.summary}`);
+  console.log(`Keywords: ${chunk.metadata.keywords?.join(', ')}`);
+  console.log(`Text length: ${chunk.text.length} chars`);
+});
+```
+
+## Choosing Chunk Size
+
+Optimal chunk size depends on your use case:
+
+<Tabs>
+  <Tab title="Small (200-500)">
+    **Best for:**
+    - Precise information retrieval
+    - Question answering
+    - Fact extraction
+    
+    **Pros:**
+    - High precision
+    - Lower token usage
+    
+    **Cons:**
+    - May lose context
+    - More chunks to manage
+  </Tab>
+  
+  <Tab title="Medium (500-1000)">
+    **Best for:**
+    - General documentation
+    - Tutorial content
+    - Product descriptions
+    
+    **Pros:**
+    - Good balance
+    - Maintains context
+    
+    **Cons:**
+    - Moderate token usage
+    
+    **Recommended starting point**
+  </Tab>
+  
+  <Tab title="Large (1000-2000)">
+    **Best for:**
+    - Long-form content
+    - Narrative text
+    - Research papers
+    
+    **Pros:**
+    - Rich context
+    - Fewer chunks
+    
+    **Cons:**
+    - Lower precision
+    - Higher token usage
+  </Tab>
+</Tabs>
+
+## Best Practices
+
+<CardGroup cols={2}>
+  <Card title="Match Content Type" icon="crosshairs">
+    Use markdown chunking for docs, code chunking for code, semantic for narratives.
+  </Card>
+  
+  <Card title="Test Different Sizes" icon="flask">
+    Experiment with 500, 1000, and 1500 character chunks to find optimal size.
+  </Card>
+  
+  <Card title="Use 10-20% Overlap" icon="layer-group">
+    Overlap maintains context across chunk boundaries without excessive duplication.
+  </Card>
+  
+  <Card title="Extract Metadata" icon="tags">
+    Add titles, summaries, and keywords to improve retrieval accuracy.
+  </Card>
+</CardGroup>
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Chunks too small">
+    - Increase `maxSize`
+    - Reduce number of separators
+    - Use character or token chunking for uniform sizes
+  </Accordion>
+  
+  <Accordion title="Chunks too large">
+    - Decrease `maxSize`
+    - Add more separators to hierarchy
+    - Use sentence chunking with `maxSize` limit
+  </Accordion>
+  
+  <Accordion title="Lost context between chunks">
+    - Increase `overlap` (try 20% of chunk size)
+    - Use larger chunks
+    - Extract summaries for each chunk
+  </Accordion>
+  
+  <Accordion title="Poor retrieval quality">
+    - Experiment with different chunk sizes
+    - Add metadata extraction
+    - Try semantic or markdown chunking
+    - Verify separator hierarchy matches content structure
+  </Accordion>
+</AccordionGroup>
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Ingestion" icon="file-import" href="/rag/ingestion">
+    Learn about document loading and preprocessing
+  </Card>
+  
+  <Card title="Retrieval" icon="magnifying-glass" href="/rag/retrieval">
+    Implement semantic search and reranking
+  </Card>
+  
+  <Card title="RAG Overview" icon="book" href="/rag/overview">
+    Return to RAG overview
+  </Card>
+</CardGroup>

@@ -1,0 +1,301 @@
+---
+title: DynamoDB Storage
+description: AWS serverless NoSQL storage for Mastra with automatic scaling
+---
+
+DynamoDB storage provides serverless, fully managed NoSQL storage for Mastra with automatic scaling and pay-per-request pricing.
+
+## Installation
+
+<CodeGroup>
+```bash npm
+npm install @mastra/dynamodb
+```
+
+```bash pnpm
+pnpm add @mastra/dynamodb
+```
+
+```bash yarn
+yarn add @mastra/dynamodb
+```
+</CodeGroup>
+
+## Configuration
+
+<Steps>
+  <Step title="Import DynamoDBStore">
+    ```typescript
+    import { DynamoDBStore } from '@mastra/dynamodb';
+    ```
+  </Step>
+
+  <Step title="Create storage instance">
+    ```typescript
+    const storage = new DynamoDBStore({
+      id: 'my-storage',
+      region: process.env.AWS_REGION!,
+    });
+    ```
+  </Step>
+
+  <Step title="Configure Mastra">
+    ```typescript
+    import { Mastra } from '@mastra/core';
+
+    const mastra = new Mastra({
+      storage,
+    });
+    ```
+  </Step>
+</Steps>
+
+## Configuration Options
+
+<ParamField path="id" type="string" required>
+  Unique identifier for the storage instance
+</ParamField>
+
+<ParamField path="region" type="string" required>
+  AWS region (e.g., `us-east-1`, `eu-west-1`)
+</ParamField>
+
+<ParamField path="credentials" type="object">
+  AWS credentials (optional if using IAM roles or environment variables)
+  ```typescript
+  {
+    accessKeyId: string,
+    secretAccessKey: string
+  }
+  ```
+</ParamField>
+
+<ParamField path="tablePrefix" type="string" default="mastra">
+  Prefix for DynamoDB table names
+</ParamField>
+
+<ParamField path="endpoint" type="string">
+  Custom endpoint URL (for DynamoDB Local or custom deployments)
+</ParamField>
+
+<ParamField path="disableInit" type="boolean" default={false}>
+  Disable automatic table creation
+</ParamField>
+
+## Usage Examples
+
+### AWS Credentials from Environment
+
+```typescript
+import { DynamoDBStore } from '@mastra/dynamodb';
+import { Mastra } from '@mastra/core';
+
+// AWS SDK will automatically use:
+// - AWS_ACCESS_KEY_ID
+// - AWS_SECRET_ACCESS_KEY
+// - AWS_REGION
+const storage = new DynamoDBStore({
+  id: 'storage',
+  region: process.env.AWS_REGION!,
+});
+
+const mastra = new Mastra({
+  storage,
+});
+```
+
+### Explicit Credentials
+
+```typescript
+const storage = new DynamoDBStore({
+  id: 'storage',
+  region: 'us-east-1',
+  credentials: {
+    accessKeyId: process.env.AWS_ACCESS_KEY_ID!,
+    secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY!,
+  },
+});
+```
+
+### IAM Role (Recommended for AWS)
+
+```typescript
+// No credentials needed when running on EC2, ECS, or Lambda
+// with proper IAM role attached
+const storage = new DynamoDBStore({
+  id: 'storage',
+  region: process.env.AWS_REGION!,
+});
+```
+
+### DynamoDB Local (Development)
+
+```typescript
+const storage = new DynamoDBStore({
+  id: 'dev-storage',
+  region: 'local',
+  endpoint: 'http://localhost:8000',
+});
+```
+
+### Custom Table Prefix
+
+```typescript
+const storage = new DynamoDBStore({
+  id: 'storage',
+  region: process.env.AWS_REGION!,
+  tablePrefix: 'prod-mastra',
+});
+// Creates tables like: prod-mastra-memory, prod-mastra-workflows, etc.
+```
+
+### Access Storage Domains
+
+```typescript
+const storage = new DynamoDBStore({
+  id: 'storage',
+  region: process.env.AWS_REGION!,
+});
+
+// Access memory domain
+const memory = await storage.getStore('memory');
+await memory?.saveThread({ thread });
+
+// Access workflows domain
+const workflows = await storage.getStore('workflows');
+await workflows?.persistWorkflowSnapshot({
+  workflowName: 'my-workflow',
+  runId: 'run-123',
+  snapshot,
+});
+```
+
+## Storage Domains
+
+DynamoDB storage supports these Mastra domains:
+
+- `memory` - Thread-based conversation persistence
+- `workflows` - Workflow execution snapshots
+- `observability` - Telemetry and logging
+- `agents` - Agent configurations
+
+## IAM Policy Requirements
+
+Minimum IAM permissions required:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:CreateTable",
+        "dynamodb:DescribeTable",
+        "dynamodb:PutItem",
+        "dynamodb:GetItem",
+        "dynamodb:UpdateItem",
+        "dynamodb:DeleteItem",
+        "dynamodb:Query",
+        "dynamodb:Scan",
+        "dynamodb:BatchGetItem",
+        "dynamodb:BatchWriteItem"
+      ],
+      "Resource": "arn:aws:dynamodb:*:*:table/mastra-*"
+    }
+  ]
+}
+```
+
+## Cost Optimization
+
+### On-Demand Billing
+
+DynamoDB storage uses on-demand billing mode by default for predictable costs:
+
+```typescript
+const storage = new DynamoDBStore({
+  id: 'storage',
+  region: process.env.AWS_REGION!,
+});
+```
+
+### Provisioned Capacity
+
+For predictable workloads, configure provisioned capacity in AWS Console or via IaC.
+
+## DynamoDB Local for Testing
+
+### Start DynamoDB Local
+
+```bash
+docker run -p 8000:8000 amazon/dynamodb-local
+```
+
+### Configure Storage
+
+```typescript
+const storage = new DynamoDBStore({
+  id: 'test-storage',
+  region: 'local',
+  endpoint: 'http://localhost:8000',
+});
+```
+
+## Best Practices
+
+<Card title="Use IAM Roles" icon="key">
+  Prefer IAM roles over hardcoded credentials for security.
+</Card>
+
+<Card title="Table Prefixes" icon="tag">
+  Use table prefixes to separate environments:
+  ```typescript
+  tablePrefix: `${process.env.STAGE}-mastra`
+  ```
+</Card>
+
+<Card title="On-Demand Billing" icon="dollar-sign">
+  Start with on-demand billing and switch to provisioned capacity if you have predictable traffic.
+</Card>
+
+<Card title="Point-in-Time Recovery" icon="clock-rotate-left">
+  Enable PITR in AWS Console for production tables.
+</Card>
+
+## Monitoring
+
+### CloudWatch Metrics
+
+Monitor these DynamoDB metrics:
+- `ConsumedReadCapacityUnits`
+- `ConsumedWriteCapacityUnits`
+- `ThrottledRequests`
+- `SystemErrors`
+
+### Enable X-Ray Tracing
+
+```typescript
+import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
+import { captureDynamoDBv3Client } from 'aws-xray-sdk';
+
+const client = new DynamoDBClient({ region: 'us-east-1' });
+captureDynamoDBv3Client(client);
+```
+
+## Related Resources
+
+<CardGroup cols={2}>
+  <Card title="PostgreSQL Storage" icon="elephant" href="/integrations/storage/postgres">
+    SQL alternative with relational features
+  </Card>
+  <Card title="MongoDB Storage" icon="leaf" href="/integrations/storage/mongodb">
+    NoSQL alternative with flexible schema
+  </Card>
+  <Card title="DynamoDB Docs" icon="book" href="https://docs.aws.amazon.com/dynamodb/">
+    Official AWS DynamoDB documentation
+  </Card>
+  <Card title="ElectroDB" icon="github" href="https://electrodb.dev">
+    DynamoDB ORM used by Mastra
+  </Card>
+</CardGroup>

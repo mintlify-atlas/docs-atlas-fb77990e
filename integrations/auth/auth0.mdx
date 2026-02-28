@@ -1,0 +1,347 @@
+---
+title: Auth0 Authentication
+description: Enterprise identity platform for Mastra with flexible authentication options
+---
+
+Auth0 provides enterprise-grade authentication and authorization with support for social logins, enterprise connections, and custom identity providers.
+
+## Installation
+
+<CodeGroup>
+```bash npm
+npm install @mastra/auth-auth0
+```
+
+```bash pnpm
+pnpm add @mastra/auth-auth0
+```
+
+```bash yarn
+yarn add @mastra/auth-auth0
+```
+</CodeGroup>
+
+## Configuration
+
+<Steps>
+  <Step title="Create Auth0 Application">
+    Sign up at [Auth0](https://auth0.com) and create an API application. Get your:
+    - Domain (e.g., `your-tenant.us.auth0.com`)
+    - API Identifier (Audience)
+  </Step>
+
+  <Step title="Set Environment Variables">
+    ```bash .env
+    AUTH0_DOMAIN=your-tenant.us.auth0.com
+    AUTH0_AUDIENCE=https://your-api.com
+    ```
+  </Step>
+
+  <Step title="Import and Configure">
+    ```typescript
+    import { MastraAuthAuth0 } from '@mastra/auth-auth0';
+    import { Mastra } from '@mastra/core';
+
+    const auth = new MastraAuthAuth0();
+
+    const mastra = new Mastra({
+      server: {
+        auth,
+      },
+    });
+    ```
+  </Step>
+</Steps>
+
+## Configuration Options
+
+<ParamField path="domain" type="string" required>
+  Auth0 domain. Defaults to `process.env.AUTH0_DOMAIN`
+</ParamField>
+
+<ParamField path="audience" type="string" required>
+  Auth0 API identifier. Defaults to `process.env.AUTH0_AUDIENCE`
+</ParamField>
+
+<ParamField path="name" type="string" default="auth0">
+  Provider name identifier
+</ParamField>
+
+## Usage Examples
+
+### Basic Setup
+
+```typescript
+import { Mastra } from '@mastra/core';
+import { MastraAuthAuth0 } from '@mastra/auth-auth0';
+import { MastraServer } from '@mastra/hono';
+import { Hono } from 'hono';
+
+const mastra = new Mastra({
+  server: {
+    auth: new MastraAuthAuth0(),
+  },
+});
+
+const app = new Hono();
+const server = new MastraServer({ mastra, app });
+```
+
+### Explicit Configuration
+
+```typescript
+const auth = new MastraAuthAuth0({
+  domain: 'your-tenant.us.auth0.com',
+  audience: 'https://your-api.com',
+  name: 'auth0-provider',
+});
+
+const mastra = new Mastra({
+  server: {
+    auth,
+  },
+});
+```
+
+### Custom Authorization
+
+```typescript
+const auth = new MastraAuthAuth0({
+  authorizeUser: async (user) => {
+    // Check token expiration
+    if (user.exp && user.exp * 1000 < Date.now()) {
+      return false;
+    }
+
+    // Check custom claims
+    const permissions = user['https://your-app.com/permissions'] || [];
+    return permissions.includes('api:access');
+  },
+});
+
+const mastra = new Mastra({
+  server: {
+    auth,
+  },
+});
+```
+
+## Client Integration
+
+### React with Auth0
+
+```tsx
+import { Auth0Provider, useAuth0 } from '@auth0/auth0-react';
+
+export default function App() {
+  return (
+    <Auth0Provider
+      domain="your-tenant.us.auth0.com"
+      clientId="your-client-id"
+      authorizationParams={{
+        redirect_uri: window.location.origin,
+        audience: 'https://your-api.com',
+      }}
+    >
+      <MyApp />
+    </Auth0Provider>
+  );
+}
+
+function MyApp() {
+  const { isAuthenticated, loginWithRedirect, logout, user } = useAuth0();
+
+  if (!isAuthenticated) {
+    return <button onClick={() => loginWithRedirect()}>Log in</button>;
+  }
+
+  return (
+    <div>
+      <p>Welcome {user?.name}</p>
+      <button onClick={() => logout()}>Log out</button>
+      <MyMastraComponent />
+    </div>
+  );
+}
+```
+
+### Making Authenticated Requests
+
+```typescript
+import { useAuth0 } from '@auth0/auth0-react';
+
+function MyMastraComponent() {
+  const { getAccessTokenSilently } = useAuth0();
+
+  const callMastraAPI = async () => {
+    const token = await getAccessTokenSilently({
+      authorizationParams: {
+        audience: 'https://your-api.com',
+      },
+    });
+
+    const response = await fetch('http://localhost:4111/api/mastra/agents', {
+      headers: {
+        'Authorization': `Bearer ${token}`,
+      },
+    });
+
+    const data = await response.json();
+    console.log(data);
+  };
+
+  return <button onClick={callMastraAPI}>Call Mastra</button>;
+}
+```
+
+## Token Verification
+
+Mastra automatically verifies Auth0 JWT tokens:
+
+1. **Token Extraction**: Bearer token from `Authorization` header
+2. **JWKS Verification**: Validates signature using Auth0's JWKS endpoint
+3. **Issuer Validation**: Checks token issuer matches your domain
+4. **Audience Validation**: Verifies audience matches your API identifier
+5. **Expiration Check**: Ensures token is not expired
+
+## User Object
+
+The authenticated user object contains JWT claims:
+
+```typescript
+interface Auth0User {
+  sub: string; // User ID (e.g., 'auth0|123456')
+  iss: string; // Issuer (https://your-domain.auth0.com/)
+  aud: string; // Audience
+  exp: number; // Expiration timestamp
+  iat: number; // Issued at timestamp
+  azp?: string; // Authorized party (client ID)
+  scope?: string; // Granted scopes
+  // Custom claims with namespace
+  'https://your-app.com/roles'?: string[];
+  'https://your-app.com/permissions'?: string[];
+}
+```
+
+## Custom Claims
+
+Add custom claims using Auth0 Actions:
+
+```javascript
+// Auth0 Action: Add custom claims
+exports.onExecutePostLogin = async (event, api) => {
+  const namespace = 'https://your-app.com';
+  
+  api.accessToken.setCustomClaim(`${namespace}/roles`, event.user.app_metadata.roles || []);
+  api.accessToken.setCustomClaim(`${namespace}/permissions`, event.user.app_metadata.permissions || []);
+};
+```
+
+Access in authorization:
+
+```typescript
+const auth = new MastraAuthAuth0({
+  authorizeUser: async (user) => {
+    const roles = user['https://your-app.com/roles'] || [];
+    return roles.includes('admin') || roles.includes('user');
+  },
+});
+```
+
+## Authentication Flow
+
+```mermaid
+sequenceDiagram
+    Client->>Auth0: Login request
+    Auth0->>Client: Access token
+    Client->>Mastra: Request with Bearer token
+    Mastra->>Auth0 JWKS: Verify token
+    Auth0 JWKS->>Mastra: Valid signature
+    Mastra->>Mastra: Validate issuer & audience
+    Mastra->>Client: Authorized response
+```
+
+## Best Practices
+
+<Card title="Use API Identifier" icon="fingerprint">
+  Always specify an audience (API identifier) to get access tokens, not ID tokens.
+</Card>
+
+<Card title="Namespace Custom Claims" icon="tag">
+  Use namespaced URLs for custom claims to avoid conflicts:
+  ```typescript
+  'https://your-app.com/roles'
+  ```
+</Card>
+
+<Card title="Scope Management" icon="lock">
+  Define and check scopes for fine-grained permissions:
+  ```typescript
+  scope: 'read:agents write:workflows'
+  ```
+</Card>
+
+<Card title="Token Expiration" icon="clock">
+  Configure appropriate token lifetimes in Auth0 Dashboard:
+  - Access tokens: 1-24 hours
+  - Refresh tokens: 7-30 days
+</Card>
+
+## Auth0 Features
+
+### Authentication Methods
+
+- Username/password
+- Social logins (Google, GitHub, etc.)
+- Enterprise connections (SAML, AD)
+- Passwordless (email, SMS)
+- Multi-factor authentication
+
+### Advanced Features
+
+- **Actions**: Customize authentication flow
+- **Rules**: Legacy custom logic
+- **Organizations**: Multi-tenant B2B support
+- **RBAC**: Role-based access control
+- **Attack Protection**: Brute force & bot detection
+
+## Troubleshooting
+
+### Invalid Audience
+
+Ensure your API is registered in Auth0 and the audience matches:
+
+```typescript
+audience: 'https://your-api.com' // Must match API identifier
+```
+
+### CORS Errors
+
+Add your application URL to Auth0 Dashboard:
+- Allowed Callback URLs
+- Allowed Logout URLs
+- Allowed Web Origins
+
+### Token Verification Failed
+
+Check that:
+1. Domain is correct (no `https://` prefix)
+2. Token includes required audience
+3. Token is not expired
+
+## Related Resources
+
+<CardGroup cols={2}>
+  <Card title="Clerk" icon="shield-halved" href="/integrations/auth/clerk">
+    Modern user management alternative
+  </Card>
+  <Card title="better-auth" icon="key" href="/integrations/auth/better-auth">
+    Self-hosted authentication framework
+  </Card>
+  <Card title="Auth0 Docs" icon="book" href="https://auth0.com/docs">
+    Official Auth0 documentation
+  </Card>
+  <Card title="Auth0 Dashboard" icon="browser" href="https://manage.auth0.com">
+    Manage applications and APIs
+  </Card>
+</CardGroup>

@@ -1,0 +1,202 @@
+---
+title: Installation
+description: Install Mastra and set up your development environment
+---
+
+## Prerequisites
+
+Before installing Mastra, ensure you have the following:
+
+- **Node.js** version 22.13.0 or higher
+- A package manager: npm, pnpm, or yarn
+
+<Note>
+  Mastra requires Node.js >= 22.13.0 to take advantage of the latest TypeScript and JavaScript features.
+</Note>
+
+## Quick Start with CLI (Recommended)
+
+The fastest way to get started with Mastra is using the create command:
+
+<Steps>
+  <Step title="Run the create command">
+    Open your terminal and run:
+
+    <CodeGroup>
+      ```bash npm
+      npm create mastra@latest
+      ```
+
+      ```bash pnpm
+      pnpm create mastra@latest
+      ```
+
+      ```bash yarn
+      yarn create mastra@latest
+      ```
+    </CodeGroup>
+
+    This interactive CLI will guide you through the setup process.
+  </Step>
+
+  <Step title="Follow the prompts">
+    The CLI will ask you to:
+    - Choose a project name
+    - Select a template (starter, agent, workflow, etc.)
+    - Choose your preferred package manager
+    - Configure optional features
+  </Step>
+
+  <Step title="Navigate to your project">
+    ```bash
+    cd your-project-name
+    ```
+  </Step>
+
+  <Step title="Install dependencies">
+    If not already installed by the CLI:
+
+    <CodeGroup>
+      ```bash npm
+      npm install
+      ```
+
+      ```bash pnpm
+      pnpm install
+      ```
+
+      ```bash yarn
+      yarn install
+      ```
+    </CodeGroup>
+  </Step>
+
+  <Step title="Start developing">
+    You're ready to build! Check out the [Quickstart guide](/quickstart) to create your first agent.
+  </Step>
+</Steps>
+
+## Manual Installation
+
+If you prefer to add Mastra to an existing project:
+
+<Steps>
+  <Step title="Install the core package">
+    <CodeGroup>
+      ```bash npm
+      npm install @mastra/core
+      ```
+
+      ```bash pnpm
+      pnpm add @mastra/core
+      ```
+
+      ```bash yarn
+      yarn add @mastra/core
+      ```
+    </CodeGroup>
+  </Step>
+
+  <Step title="Install AI SDK providers">
+    Install the AI SDK providers you want to use:
+
+    <CodeGroup>
+      ```bash npm
+      npm install @ai-sdk/openai @ai-sdk/anthropic
+      ```
+
+      ```bash pnpm
+      pnpm add @ai-sdk/openai @ai-sdk/anthropic
+      ```
+
+      ```bash yarn
+      yarn add @ai-sdk/openai @ai-sdk/anthropic
+      ```
+    </CodeGroup>
+  </Step>
+
+  <Step title="Install Zod for schema validation">
+    <CodeGroup>
+      ```bash npm
+      npm install zod
+      ```
+
+      ```bash pnpm
+      pnpm add zod
+      ```
+
+      ```bash yarn
+      yarn add zod
+      ```
+    </CodeGroup>
+  </Step>
+
+  <Step title="(Optional) Install storage adapter">
+    For persistence, install a storage adapter like LibSQL:
+
+    <CodeGroup>
+      ```bash npm
+      npm install @mastra/libsql
+      ```
+
+      ```bash pnpm
+      pnpm add @mastra/libsql
+      ```
+
+      ```bash yarn
+      yarn add @mastra/libsql
+      ```
+    </CodeGroup>
+  </Step>
+</Steps>
+
+## Verify Installation
+
+Create a simple test file to verify your installation:
+
+```typescript test.ts
+import { Mastra } from '@mastra/core/mastra';
+
+const mastra = new Mastra({});
+
+console.log('Mastra initialized successfully!');
+```
+
+Run it:
+
+```bash
+npx tsx test.ts
+```
+
+If you see the success message, you're ready to go!
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Build your first AI agent in minutes
+  </Card>
+  <Card title="Core Concepts" icon="book" href="/core-concepts">
+    Learn the fundamentals of Mastra
+  </Card>
+</CardGroup>
+
+## Troubleshooting
+
+<Accordion title="Node.js version error">
+  Make sure you're using Node.js version 22.13.0 or higher:
+  
+  ```bash
+  node --version
+  ```
+  
+  If needed, update Node.js using [nvm](https://github.com/nvm-sh/nvm) or download from [nodejs.org](https://nodejs.org).
+</Accordion>
+
+<Accordion title="Module not found errors">
+  Ensure all peer dependencies are installed, especially `zod`:
+  
+  ```bash
+  npm install zod
+  ```
+</Accordion>

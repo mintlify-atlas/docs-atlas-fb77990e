@@ -1,0 +1,432 @@
+---
+title: 'MastraVector'
+description: 'Abstract base class for vector store implementations'
+---
+
+## Overview
+
+`MastraVector` is the abstract base class for implementing vector store providers in Mastra. Vector stores enable semantic search, RAG (retrieval-augmented generation), and embedding-based memory systems.
+
+## Type Definition
+
+```typescript
+abstract class MastraVector<Filter = VectorFilter> extends MastraBase {
+  id: string;
+  abstract query(params: QueryVectorParams<Filter>): Promise<QueryResult[]>;
+  abstract upsert(params: UpsertVectorParams): Promise<string[]>;
+  abstract createIndex(params: CreateIndexParams): Promise<void>;
+  abstract listIndexes(): Promise<string[]>;
+  abstract describeIndex(params: DescribeIndexParams): Promise<IndexStats>;
+  abstract deleteIndex(params: DeleteIndexParams): Promise<void>;
+  abstract updateVector(params: UpdateVectorParams<Filter>): Promise<void>;
+  abstract deleteVector(params: DeleteVectorParams): Promise<void>;
+  abstract deleteVectors(params: DeleteVectorsParams<Filter>): Promise<void>;
+}
+```
+
+## Constructor
+
+```typescript
+constructor({ id }: { id: string })
+```
+
+<ParamField path="id" type="string" required>
+  Unique identifier for the vector store instance. Cannot be empty.
+</ParamField>
+
+## Properties
+
+<ResponseField name="id" type="string">
+  Unique identifier for the vector store
+</ResponseField>
+
+<ResponseField name="indexSeparator" type="string" default="'_'">
+  Separator used in index names (can be overridden by implementations)
+</ResponseField>
+
+## Abstract Methods
+
+### query
+
+```typescript
+abstract query(params: QueryVectorParams<Filter>): Promise<QueryResult[]>
+```
+
+Performs a similarity search in the vector store.
+
+<ParamField path="params" type="QueryVectorParams" required>
+  Query parameters
+  <Expandable title="properties">
+    <ParamField path="indexName" type="string" required>
+      Name of the index to query
+    </ParamField>
+    <ParamField path="query" type="string | number[]" required>
+      Query string (will be embedded) or query vector
+    </ParamField>
+    <ParamField path="topK" type="number" optional default="10">
+      Number of results to return
+    </ParamField>
+    <ParamField path="filter" type="Filter" optional>
+      Metadata filter for narrowing results
+    </ParamField>
+    <ParamField path="includeVector" type="boolean" optional default="false">
+      Whether to include vectors in results
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ResponseField name="results" type="QueryResult[]">
+  Array of matching results with scores and metadata
+</ResponseField>
+
+### upsert
+
+```typescript
+abstract upsert(params: UpsertVectorParams): Promise<string[]>
+```
+
+Inserts or updates vectors in the index.
+
+<ParamField path="params" type="UpsertVectorParams" required>
+  Upsert parameters
+  <Expandable title="properties">
+    <ParamField path="indexName" type="string" required>
+      Name of the index
+    </ParamField>
+    <ParamField path="vectors" type="VectorData[]" required>
+      Array of vectors to upsert
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ResponseField name="ids" type="string[]">
+  Array of vector IDs that were upserted
+</ResponseField>
+
+### createIndex
+
+```typescript
+abstract createIndex(params: CreateIndexParams): Promise<void>
+```
+
+Creates a new vector index.
+
+<ParamField path="params" type="CreateIndexParams" required>
+  Index creation parameters
+  <Expandable title="properties">
+    <ParamField path="indexName" type="string" required>
+      Name for the new index
+    </ParamField>
+    <ParamField path="dimension" type="number" required>
+      Dimensionality of the vectors (e.g., 1536 for OpenAI text-embedding-3-small)
+    </ParamField>
+    <ParamField path="metric" type="'cosine' | 'euclidean' | 'dotproduct'" optional default="'cosine'">
+      Distance metric to use
+    </ParamField>
+    <ParamField path="indexConfig" type="object" optional>
+      Provider-specific index configuration
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+### listIndexes
+
+```typescript
+abstract listIndexes(): Promise<string[]>
+```
+
+Lists all available indexes.
+
+<ResponseField name="indexes" type="string[]">
+  Array of index names
+</ResponseField>
+
+### describeIndex
+
+```typescript
+abstract describeIndex(params: DescribeIndexParams): Promise<IndexStats>
+```
+
+Gets information about an index.
+
+<ParamField path="params" type="DescribeIndexParams" required>
+  <ParamField path="indexName" type="string" required>
+    Name of the index to describe
+  </ParamField>
+</ParamField>
+
+<ResponseField name="stats" type="IndexStats">
+  Index statistics including dimension, metric, and vector count
+</ResponseField>
+
+### deleteIndex
+
+```typescript
+abstract deleteIndex(params: DeleteIndexParams): Promise<void>
+```
+
+Deletes an index.
+
+<ParamField path="params" type="DeleteIndexParams" required>
+  <ParamField path="indexName" type="string" required>
+    Name of the index to delete
+  </ParamField>
+</ParamField>
+
+### updateVector
+
+```typescript
+abstract updateVector(params: UpdateVectorParams<Filter>): Promise<void>
+```
+
+Updates metadata for a specific vector.
+
+<ParamField path="params" type="UpdateVectorParams" required>
+  <Expandable title="properties">
+    <ParamField path="indexName" type="string" required>
+      Name of the index
+    </ParamField>
+    <ParamField path="id" type="string" required>
+      ID of the vector to update
+    </ParamField>
+    <ParamField path="metadata" type="Record<string, any>" required>
+      New metadata
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+### deleteVector
+
+```typescript
+abstract deleteVector(params: DeleteVectorParams): Promise<void>
+```
+
+Deletes a single vector by ID.
+
+<ParamField path="params" type="DeleteVectorParams" required>
+  <Expandable title="properties">
+    <ParamField path="indexName" type="string" required>
+      Name of the index
+    </ParamField>
+    <ParamField path="id" type="string" required>
+      ID of the vector to delete
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+### deleteVectors
+
+```typescript
+abstract deleteVectors(params: DeleteVectorsParams<Filter>): Promise<void>
+```
+
+Deletes multiple vectors by IDs or metadata filter.
+
+<ParamField path="params" type="DeleteVectorsParams" required>
+  <Expandable title="properties">
+    <ParamField path="indexName" type="string" required>
+      Name of the index
+    </ParamField>
+    <ParamField path="ids" type="string[]" optional>
+      Array of vector IDs to delete (mutually exclusive with filter)
+    </ParamField>
+    <ParamField path="filter" type="Filter" optional>
+      Metadata filter for bulk deletion (mutually exclusive with ids)
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+## Available Vector Stores
+
+Mastra provides several vector store implementations:
+
+- `@mastra/pinecone` - Pinecone vector database
+- `@mastra/chroma` - ChromaDB vector database
+- `@mastra/qdrant` - Qdrant vector database
+- `@mastra/pg-vector` - PostgreSQL with pgvector extension
+
+## Example Usage
+
+### Basic Vector Operations
+
+```typescript
+import { PineconeVector } from '@mastra/pinecone';
+import { OpenAIEmbedder } from '@mastra/embedders';
+
+const vector = new PineconeVector({
+  id: 'knowledge-base',
+  apiKey: process.env.PINECONE_API_KEY,
+  indexName: 'documents'
+});
+
+const embedder = new OpenAIEmbedder({
+  apiKey: process.env.OPENAI_API_KEY,
+  model: 'text-embedding-3-small'
+});
+
+// Create index
+await vector.createIndex({
+  indexName: 'documents',
+  dimension: 1536,
+  metric: 'cosine'
+});
+
+// Embed and upsert documents
+const documents = [
+  { id: 'doc-1', text: 'Mastra is an AI framework', metadata: { category: 'intro' } },
+  { id: 'doc-2', text: 'Agents are autonomous systems', metadata: { category: 'concepts' } }
+];
+
+const embeddings = await embedder.embedMany({
+  values: documents.map(d => d.text)
+});
+
+await vector.upsert({
+  indexName: 'documents',
+  vectors: documents.map((doc, i) => ({
+    id: doc.id,
+    values: embeddings.embeddings[i],
+    metadata: doc.metadata
+  }))
+});
+
+// Query vectors
+const results = await vector.query({
+  indexName: 'documents',
+  query: 'What is Mastra?',
+  topK: 5,
+  filter: { category: 'intro' }
+});
+
+console.log(results);
+```
+
+### Using with Memory
+
+```typescript
+import { Memory } from '@mastra/memory';
+import { PineconeVector } from '@mastra/pinecone';
+import { LibSQLStore } from '@mastra/libsql';
+
+const storage = new LibSQLStore({ id: 'storage', url: ':memory:' });
+const vector = new PineconeVector({
+  id: 'memory-vectors',
+  apiKey: process.env.PINECONE_API_KEY,
+  indexName: 'memory'
+});
+
+const memory = new Memory({
+  name: 'conversation-memory',
+  storage,
+  vector,
+  embedder: 'openai/text-embedding-3-small',
+  options: {
+    semanticRecall: true
+  }
+});
+```
+
+### Bulk Operations
+
+```typescript
+// Delete all vectors from a source
+await vector.deleteVectors({
+  indexName: 'documents',
+  filter: { source_id: 'manual.pdf' }
+});
+
+// Delete specific vectors
+await vector.deleteVectors({
+  indexName: 'documents',
+  ids: ['vec_1', 'vec_2', 'vec_3']
+});
+
+// Delete old temporary documents
+await vector.deleteVectors({
+  indexName: 'documents',
+  filter: {
+    $and: [
+      { bucket: 'temp' },
+      { indexed_at: { $lt: '2025-01-01' } }
+    ]
+  }
+});
+```
+
+### Index Management
+
+```typescript
+// List all indexes
+const indexes = await vector.listIndexes();
+console.log('Available indexes:', indexes);
+
+// Get index stats
+const stats = await vector.describeIndex({ indexName: 'documents' });
+console.log('Index stats:', stats);
+// { dimension: 1536, metric: 'cosine', vectorCount: 1000 }
+
+// Delete index
+await vector.deleteIndex({ indexName: 'old-index' });
+```
+
+### Advanced Filtering
+
+```typescript
+// Query with complex filters
+const results = await vector.query({
+  indexName: 'documents',
+  query: 'machine learning concepts',
+  topK: 10,
+  filter: {
+    $and: [
+      { category: { $in: ['ml', 'ai'] } },
+      { difficulty: { $gte: 'intermediate' } },
+      { published: true }
+    ]
+  }
+});
+```
+
+### Update Vector Metadata
+
+```typescript
+await vector.updateVector({
+  indexName: 'documents',
+  id: 'doc-1',
+  metadata: {
+    category: 'advanced',
+    lastModified: new Date().toISOString(),
+    views: 1000
+  }
+});
+```
+
+### Using with Mastra
+
+```typescript
+import { Mastra } from '@mastra/core';
+import { PineconeVector } from '@mastra/pinecone';
+
+const mastra = new Mastra({
+  vectors: {
+    knowledge: new PineconeVector({
+      id: 'knowledge-base',
+      apiKey: process.env.PINECONE_API_KEY,
+      indexName: 'knowledge'
+    }),
+    products: new PineconeVector({
+      id: 'product-catalog',
+      apiKey: process.env.PINECONE_API_KEY,
+      indexName: 'products'
+    })
+  }
+});
+
+// Access vectors from Mastra
+const knowledgeBase = mastra.getVector('knowledge');
+const results = await knowledgeBase.query({
+  indexName: 'knowledge',
+  query: 'How does authentication work?',
+  topK: 5
+});
+```

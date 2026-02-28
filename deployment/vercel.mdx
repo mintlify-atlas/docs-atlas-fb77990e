@@ -1,0 +1,223 @@
+---
+title: "Deploy to Vercel"
+description: "Deploy your Mastra application to Vercel with serverless functions"
+---
+
+<Info>
+  **Prerequisites**:
+  - A Vercel account
+  - Node.js version 22 or higher
+  - A Mastra project ready to deploy
+</Info>
+
+The Vercel deployer enables zero-configuration deployment of Mastra applications to Vercel's serverless platform using the [Build Output API](https://vercel.com/docs/build-output-api/v3).
+
+## Installation
+
+<Steps>
+<Step title="Install the Vercel deployer">
+
+Install the `@mastra/deployer-vercel` package:
+
+```bash
+pnpm add @mastra/deployer-vercel
+```
+
+</Step>
+
+<Step title="Configure the deployer">
+
+Add the Vercel deployer to your Mastra configuration:
+
+```typescript
+import { Mastra } from '@mastra/core/mastra';
+import { VercelDeployer } from '@mastra/deployer-vercel';
+
+const deployer = new VercelDeployer({
+  maxDuration: 60,      // Function timeout in seconds (optional)
+  memory: 1024,         // Function memory in MB (optional)
+  regions: ['iad1'],    // Deployment regions (optional)
+});
+
+const mastra = new Mastra({
+  deployer,
+  // ... other Mastra configuration
+});
+```
+
+</Step>
+
+<Step title="Build your project">
+
+Run your build command. The deployer will create the Vercel Build Output structure:
+
+```bash
+pnpm build
+```
+
+This generates:
+- `.vercel/output/functions/index.func/` - Your bundled function
+- `.vercel/output/config.json` - Routing configuration
+- `.vercel/output/functions/index.func/.vc-config.json` - Function settings
+
+</Step>
+
+<Step title="Deploy to Vercel">
+
+Deploy using the Vercel CLI:
+
+```bash
+npx vercel deploy --prod
+```
+
+Or connect your Git repository to Vercel for automatic deployments.
+
+</Step>
+</Steps>
+
+## Configuration options
+
+The `VercelDeployer` constructor accepts the following options (all optional):
+
+### `maxDuration`
+
+- **Type**: `number`
+- **Description**: Maximum function execution time in seconds
+- **Default**: Depends on your Vercel plan
+- **Example**: `maxDuration: 300` for 5 minutes
+
+### `memory`
+
+- **Type**: `number`
+- **Description**: Function memory allocation in MB
+- **Default**: `1024`
+- **Example**: `memory: 3008` for maximum memory
+
+### `regions`
+
+- **Type**: `string[]`
+- **Description**: Vercel regions where the function should be deployed
+- **Default**: All regions
+- **Example**: `regions: ['iad1', 'sfo1']`
+
+<Note>
+  These options are written to `.vercel/output/functions/index.func/.vc-config.json` and override Vercel's defaults.
+</Note>
+
+## How it works
+
+The Vercel deployer:
+
+1. **Bundles your application** using Rollup with optimizations
+2. **Creates an entry point** using Hono's Vercel adapter:
+
+```typescript
+import { handle } from 'hono/vercel'
+import { mastra } from '#mastra';
+import { createHonoServer, getToolExports } from '#server';
+import { tools } from '#tools';
+
+const app = await createHonoServer(mastra, { 
+  tools: getToolExports(tools) 
+});
+
+export const GET = handle(app);
+export const POST = handle(app);
+export const PUT = handle(app);
+export const DELETE = handle(app);
+// ... other HTTP methods
+```
+
+3. **Generates Vercel configuration** for routing and function settings
+4. **Detects Node.js version** automatically from your environment
+
+## Storage compatibility
+
+<Warning>
+  The Vercel deployer does **not** support `@mastra/libsql` because it uses native Node.js bindings that cannot run in serverless environments.
+</Warning>
+
+Use these storage options instead:
+
+- `@mastra/pg` - PostgreSQL (recommended)
+- `@mastra/mongodb` - MongoDB
+- `@mastra/dynamodb` - AWS DynamoDB
+
+The deployer automatically checks for incompatible dependencies during the build process.
+
+## Environment variables
+
+Environment variables can be configured in multiple ways:
+
+1. **Local `.env` files** - Automatically loaded during development
+2. **Vercel Dashboard** - Set in your project settings
+3. **Vercel CLI** - Use `vercel env` commands
+
+```bash
+# Add environment variable via CLI
+vercel env add DATABASE_URL
+```
+
+## Project structure
+
+After building, your project will have this structure:
+
+```
+your-project/
+├── .vercel/
+│   └── output/
+│       ├── config.json              # Routing configuration
+│       └── functions/
+│           └── index.func/
+│               ├── .vc-config.json  # Function settings
+│               ├── index.mjs        # Bundled application
+│               └── package.json     # Dependencies
+├── src/
+│   └── mastra/
+│       └── index.ts                 # Your Mastra config
+└── package.json
+```
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Build fails with 'Cannot find module' error">
+    Make sure all dependencies are listed in your `package.json`. The deployer bundles your code but dependencies need to be properly declared.
+  </Accordion>
+
+  <Accordion title="Function times out">
+    Increase the `maxDuration` option:
+    
+    ```typescript
+    new VercelDeployer({ maxDuration: 300 })
+    ```
+    
+    Note: Maximum duration depends on your Vercel plan.
+  </Accordion>
+
+  <Accordion title="Error: @libsql/client not supported">
+    The deployer automatically detects `@mastra/libsql` and throws an error. Switch to `@mastra/pg` or another compatible storage option.
+  </Accordion>
+</AccordionGroup>
+
+## Next steps
+
+<CardGroup cols={2}>
+
+<Card title="Server & API" icon="server" href="/server/overview">
+  Learn about Mastra's server capabilities
+</Card>
+
+<Card title="Storage options" icon="database" href="/storage/overview">
+  Explore compatible storage backends
+</Card>
+
+<Card title="Environment setup" icon="gear" href="/server/middleware">
+  Configure middleware and environment
+</Card>
+
+<Card title="Observability" icon="chart-line" href="/observability/overview">
+  Set up logging and tracing
+</Card>
+
+</CardGroup>

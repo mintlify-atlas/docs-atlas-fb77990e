@@ -1,0 +1,429 @@
+---
+title: better-auth
+description: Self-hosted authentication framework for Mastra with full control
+---
+
+better-auth is a self-hosted, open-source authentication framework that gives you complete control over your authentication system.
+
+## Installation
+
+<CodeGroup>
+```bash npm
+npm install @mastra/auth-better-auth better-auth
+```
+
+```bash pnpm
+pnpm add @mastra/auth-better-auth better-auth
+```
+
+```bash yarn
+yarn add @mastra/auth-better-auth better-auth
+```
+</CodeGroup>
+
+## Configuration
+
+<Steps>
+  <Step title="Create better-auth instance">
+    ```typescript
+    import { betterAuth } from 'better-auth';
+
+    export const auth = betterAuth({
+      database: {
+        provider: 'postgresql',
+        url: process.env.DATABASE_URL!,
+      },
+      emailAndPassword: {
+        enabled: true,
+      },
+    });
+    ```
+  </Step>
+
+  <Step title="Import MastraAuthBetterAuth">
+    ```typescript
+    import { MastraAuthBetterAuth } from '@mastra/auth-better-auth';
+    import { Mastra } from '@mastra/core';
+
+    const mastraAuth = new MastraAuthBetterAuth({
+      auth, // Pass your better-auth instance
+    });
+
+    const mastra = new Mastra({
+      server: {
+        auth: mastraAuth,
+      },
+    });
+    ```
+  </Step>
+
+  <Step title="Mount better-auth endpoints">
+    ```typescript
+    import { Hono } from 'hono';
+    import { MastraServer } from '@mastra/hono';
+
+    const app = new Hono();
+
+    // Mount better-auth API routes
+    app.all('/api/auth/**', async (c) => {
+      return auth.handler(c.req.raw);
+    });
+
+    const server = new MastraServer({ mastra, app });
+    ```
+  </Step>
+</Steps>
+
+## Configuration Options
+
+<ParamField path="auth" type="Auth" required>
+  better-auth instance created with `betterAuth()`
+</ParamField>
+
+<ParamField path="name" type="string" default="better-auth">
+  Provider name identifier
+</ParamField>
+
+## Complete Example
+
+```typescript
+import { betterAuth } from 'better-auth';
+import { Hono } from 'hono';
+import { Mastra } from '@mastra/core';
+import { MastraAuthBetterAuth } from '@mastra/auth-better-auth';
+import { MastraServer } from '@mastra/hono';
+
+// Create better-auth instance
+const auth = betterAuth({
+  database: {
+    provider: 'postgresql',
+    url: process.env.DATABASE_URL!,
+  },
+  emailAndPassword: {
+    enabled: true,
+  },
+  socialProviders: {
+    github: {
+      clientId: process.env.GITHUB_CLIENT_ID!,
+      clientSecret: process.env.GITHUB_CLIENT_SECRET!,
+    },
+  },
+});
+
+// Create Mastra auth provider
+const mastraAuth = new MastraAuthBetterAuth({ auth });
+
+// Create Mastra instance
+const mastra = new Mastra({
+  server: {
+    auth: mastraAuth,
+  },
+});
+
+// Create Hono app
+const app = new Hono();
+
+// Mount better-auth endpoints
+app.all('/api/auth/**', async (c) => {
+  return auth.handler(c.req.raw);
+});
+
+// Mount Mastra server (protected)
+const server = new MastraServer({ mastra, app });
+```
+
+## Authentication Methods
+
+### Email/Password
+
+```typescript
+const auth = betterAuth({
+  database: {
+    provider: 'postgresql',
+    url: process.env.DATABASE_URL!,
+  },
+  emailAndPassword: {
+    enabled: true,
+    requireEmailVerification: true,
+  },
+});
+```
+
+### Social OAuth
+
+```typescript
+const auth = betterAuth({
+  database: {
+    provider: 'postgresql',
+    url: process.env.DATABASE_URL!,
+  },
+  socialProviders: {
+    github: {
+      clientId: process.env.GITHUB_CLIENT_ID!,
+      clientSecret: process.env.GITHUB_CLIENT_SECRET!,
+    },
+    google: {
+      clientId: process.env.GOOGLE_CLIENT_ID!,
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
+    },
+  },
+});
+```
+
+### Magic Link
+
+```typescript
+const auth = betterAuth({
+  database: {
+    provider: 'postgresql',
+    url: process.env.DATABASE_URL!,
+  },
+  plugins: [
+    magicLink({
+      sendMagicLink: async ({ email, url }) => {
+        // Send email with magic link
+        await sendEmail(email, url);
+      },
+    }),
+  ],
+});
+```
+
+## Client Integration
+
+### React Client
+
+```tsx
+import { createAuthClient } from 'better-auth/react';
+import { useEffect, useState } from 'react';
+
+const authClient = createAuthClient({
+  baseURL: 'http://localhost:3000',
+});
+
+export default function App() {
+  const [session, setSession] = useState(null);
+
+  useEffect(() => {
+    authClient.getSession().then(({ data }) => {
+      setSession(data);
+    });
+  }, []);
+
+  const signIn = async () => {
+    await authClient.signIn.email({
+      email: 'user@example.com',
+      password: 'password',
+    });
+  };
+
+  const signOut = async () => {
+    await authClient.signOut();
+  };
+
+  if (!session) {
+    return <button onClick={signIn}>Sign in</button>;
+  }
+
+  return (
+    <div>
+      <p>Welcome {session.user.email}</p>
+      <button onClick={signOut}>Sign out</button>
+      <MyMastraComponent />
+    </div>
+  );
+}
+```
+
+### Making Authenticated Requests
+
+```typescript
+import { createAuthClient } from 'better-auth/react';
+
+const authClient = createAuthClient({
+  baseURL: 'http://localhost:3000',
+});
+
+async function callMastraAPI() {
+  const { data: session } = await authClient.getSession();
+  
+  if (!session) {
+    throw new Error('Not authenticated');
+  }
+
+  const response = await fetch('http://localhost:4111/api/mastra/agents', {
+    headers: {
+      'Authorization': `Bearer ${session.session.token}`,
+      'Cookie': document.cookie, // better-auth also supports cookie-based sessions
+    },
+  });
+
+  return response.json();
+}
+```
+
+## User Object
+
+```typescript
+interface BetterAuthUser {
+  session: {
+    id: string;
+    userId: string;
+    token: string;
+    expiresAt: Date;
+  };
+  user: {
+    id: string;
+    email: string;
+    emailVerified: boolean;
+    name?: string;
+    image?: string;
+    createdAt: Date;
+    updatedAt: Date;
+  };
+}
+```
+
+## Custom Authorization
+
+```typescript
+const mastraAuth = new MastraAuthBetterAuth({
+  auth,
+  authorizeUser: async ({ session, user }) => {
+    // Check if email is verified
+    if (!user.emailVerified) {
+      return false;
+    }
+
+    // Check if session is expired
+    if (new Date(session.expiresAt) < new Date()) {
+      return false;
+    }
+
+    // Check user role (if you have roles plugin)
+    // const hasRole = user.roles?.includes('admin');
+
+    return true;
+  },
+});
+```
+
+## Database Setup
+
+better-auth automatically creates required tables:
+
+```typescript
+const auth = betterAuth({
+  database: {
+    provider: 'postgresql', // or 'mysql', 'sqlite'
+    url: process.env.DATABASE_URL!,
+  },
+});
+```
+
+Tables created:
+- `user` - User accounts
+- `session` - Active sessions
+- `account` - Social provider accounts
+- `verification` - Email verification tokens
+
+## Plugins
+
+### Two-Factor Authentication
+
+```typescript
+import { twoFactor } from 'better-auth/plugins';
+
+const auth = betterAuth({
+  database: {
+    provider: 'postgresql',
+    url: process.env.DATABASE_URL!,
+  },
+  plugins: [twoFactor()],
+});
+```
+
+### Organization/Multi-Tenancy
+
+```typescript
+import { organization } from 'better-auth/plugins';
+
+const auth = betterAuth({
+  database: {
+    provider: 'postgresql',
+    url: process.env.DATABASE_URL!,
+  },
+  plugins: [organization()],
+});
+```
+
+## Best Practices
+
+<Card title="Self-Hosted Control" icon="server">
+  You own the database and have full control over user data and authentication logic.
+</Card>
+
+<Card title="Enable Email Verification" icon="envelope-circle-check">
+  Require email verification for better security:
+  ```typescript
+  requireEmailVerification: true
+  ```
+</Card>
+
+<Card title="Use Environment Variables" icon="shield">
+  Store OAuth secrets and database URLs in environment variables.
+</Card>
+
+<Card title="Session Management" icon="clock">
+  Configure session expiration based on your security requirements.
+</Card>
+
+## Authentication Flow
+
+```mermaid
+sequenceDiagram
+    Client->>better-auth API: Sign in request
+    better-auth API->>Database: Create session
+    Database->>better-auth API: Session created
+    better-auth API->>Client: Session token (cookie/bearer)
+    Client->>Mastra: Request with session token
+    Mastra->>better-auth: Verify session
+    better-auth->>Database: Check session validity
+    Database->>better-auth: Valid session
+    better-auth->>Mastra: User + session data
+    Mastra->>Client: Authorized response
+```
+
+## Advantages
+
+<CardGroup cols={2}>
+  <Card title="Self-Hosted" icon="house">
+    Complete control over your authentication system and user data
+  </Card>
+  <Card title="Open Source" icon="code">
+    Fully open-source with transparent implementation
+  </Card>
+  <Card title="Framework Agnostic" icon="puzzle-piece">
+    Works with any JavaScript framework or runtime
+  </Card>
+  <Card title="Extensible" icon="plug">
+    Plugin system for adding custom functionality
+  </Card>
+</CardGroup>
+
+## Related Resources
+
+<CardGroup cols={2}>
+  <Card title="Clerk" icon="shield-halved" href="/integrations/auth/clerk">
+    Managed authentication alternative
+  </Card>
+  <Card title="Supabase Auth" icon="database" href="/integrations/auth/supabase">
+    Open-source auth with database
+  </Card>
+  <Card title="better-auth Docs" icon="book" href="https://better-auth.com">
+    Official better-auth documentation
+  </Card>
+  <Card title="better-auth GitHub" icon="github" href="https://github.com/better-auth/better-auth">
+    Open-source repository
+  </Card>
+</CardGroup>

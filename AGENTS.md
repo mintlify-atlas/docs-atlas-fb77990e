@@ -14,12 +14,13 @@
 
 ## Terminology
 
-<!-- Add product-specific terms and preferred usage -->
-<!-- Example: Use "workspace" not "project", "member" not "user" -->
+Use Mastra-specific terminology consistently:
+- "Agent" for autonomous AI systems with tools and memory
+- "Workflow" for graph-based execution flows
+- "Thread" for conversation contexts
+- "Memory" for conversation history and semantic recall
 
 ## Style preferences
-
-<!-- Add any project-specific style rules below -->
 
 - Use active voice and second person ("you")
 - Keep sentences concise — one idea per sentence
@@ -29,5 +30,4 @@
 
 ## Content boundaries
 
-<!-- Define what should and shouldn't be documented -->
-<!-- Example: Don't document internal admin features -->
+Document public APIs and user-facing features. Internal implementation details and private methods should not be documented unless necessary for advanced users.

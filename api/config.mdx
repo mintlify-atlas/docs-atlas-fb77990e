@@ -1,0 +1,277 @@
+---
+title: 'Config'
+description: 'Configuration interface for initializing a Mastra instance'
+---
+
+## Overview
+
+The `Config` interface defines all the optional components that can be registered with a Mastra instance, including agents, workflows, storage, logging, and more.
+
+## Type Parameters
+
+<ParamField path="TAgents" type="Record<string, Agent>" default="Record<string, Agent>">
+  Record of agent instances keyed by their names
+</ParamField>
+
+<ParamField path="TWorkflows" type="Record<string, Workflow>" default="Record<string, Workflow>">
+  Record of workflow instances
+</ParamField>
+
+<ParamField path="TVectors" type="Record<string, MastraVector>" default="Record<string, MastraVector>">
+  Record of vector store instances
+</ParamField>
+
+<ParamField path="TTTS" type="Record<string, MastraTTS>" default="Record<string, MastraTTS>">
+  Record of text-to-speech instances
+</ParamField>
+
+<ParamField path="TLogger" type="IMastraLogger" default="IMastraLogger">
+  Logger implementation type
+</ParamField>
+
+<ParamField path="TMCPServers" type="Record<string, MCPServerBase>" default="Record<string, MCPServerBase>">
+  Record of MCP server instances
+</ParamField>
+
+<ParamField path="TScorers" type="Record<string, MastraScorer>" default="Record<string, MastraScorer>">
+  Record of scorer instances
+</ParamField>
+
+<ParamField path="TTools" type="Record<string, ToolAction>" default="Record<string, ToolAction>">
+  Record of tool instances
+</ParamField>
+
+<ParamField path="TProcessors" type="Record<string, Processor>" default="Record<string, Processor>">
+  Record of processor instances
+</ParamField>
+
+<ParamField path="TMemory" type="Record<string, MastraMemory>" default="Record<string, MastraMemory>">
+  Record of memory instances
+</ParamField>
+
+## Properties
+
+### agents
+
+```typescript
+agents?: { [K in keyof TAgents]: TAgents[K] | ToolLoopAgentLike }
+```
+
+Agents are autonomous systems that can make decisions and take actions. Accepts both Mastra Agent instances and AI SDK v6 ToolLoopAgent instances. ToolLoopAgent instances are automatically converted to Mastra Agents.
+
+### storage
+
+```typescript
+storage?: MastraCompositeStore
+```
+
+Storage provider for persisting data, conversation history, and workflow state. Required for agent memory and workflow persistence.
+
+### vectors
+
+```typescript
+vectors?: TVectors
+```
+
+Vector stores for semantic search and retrieval-augmented generation (RAG). Used for storing and querying embeddings.
+
+### logger
+
+```typescript
+logger?: TLogger | false
+```
+
+Logger implementation for application logging and debugging. Set to `false` to disable logging entirely. Defaults to `INFO` level in development, `WARN` in production.
+
+### workflows
+
+```typescript
+workflows?: TWorkflows
+```
+
+Workflows provide type-safe, composable task execution with built-in error handling.
+
+### tts
+
+```typescript
+tts?: TTTS
+```
+
+Text-to-speech providers for voice synthesis capabilities.
+
+### observability
+
+```typescript
+observability?: ObservabilityEntrypoint
+```
+
+Observability entrypoint for tracking model interactions and tracing. Pass an instance of the Observability class from `@mastra/observability`.
+
+**Example:**
+
+```typescript
+import { Observability, DefaultExporter, CloudExporter, SensitiveDataFilter } from '@mastra/observability';
+
+new Mastra({
+  observability: new Observability({
+    configs: {
+      default: {
+        serviceName: 'mastra',
+        exporters: [new DefaultExporter(), new CloudExporter()],
+        spanOutputProcessors: [new SensitiveDataFilter()],
+      },
+    },
+  })
+})
+```
+
+### idGenerator
+
+```typescript
+idGenerator?: MastraIdGenerator
+```
+
+Custom ID generator function for creating unique identifiers. Defaults to `crypto.randomUUID()`.
+
+### deployer
+
+```typescript
+deployer?: MastraDeployer
+```
+
+Deployment provider for publishing applications to cloud platforms.
+
+### server
+
+```typescript
+server?: ServerConfig
+```
+
+Server configuration for HTTP endpoints and middleware.
+
+### mcpServers
+
+```typescript
+mcpServers?: TMCPServers
+```
+
+MCP servers provide tools and resources that agents can use.
+
+### bundler
+
+```typescript
+bundler?: BundlerConfig
+```
+
+Bundler configuration for packaging and deployment.
+
+### pubsub
+
+```typescript
+pubsub?: PubSub
+```
+
+Pub/sub system for event-driven communication between components. Defaults to `EventEmitterPubSub`.
+
+### scorers
+
+```typescript
+scorers?: TScorers
+```
+
+Scorers help assess the quality of agent responses and workflow outputs.
+
+### tools
+
+```typescript
+tools?: TTools
+```
+
+Tools are reusable functions that agents can use to interact with external systems.
+
+### processors
+
+```typescript
+processors?: TProcessors
+```
+
+Processors transform inputs and outputs for agents and workflows.
+
+### memory
+
+```typescript
+memory?: TMemory
+```
+
+Memory instances that can be referenced by stored agents. Keys are used to look up memory instances when resolving stored agent configurations.
+
+### workspace
+
+```typescript
+workspace?: AnyWorkspace
+```
+
+Global workspace for file storage, skills, and code execution. Agents inherit this workspace unless they have their own configured. Skills are accessed via `workspace.skills` when skills are configured.
+
+### gateways
+
+```typescript
+gateways?: Record<string, MastraModelGateway>
+```
+
+Custom model router gateways for accessing LLM providers. Gateways handle provider-specific authentication, URL construction, and model resolution.
+
+### events
+
+```typescript
+events?: {
+  [topic: string]: (event: Event, cb?: () => Promise<void>) => Promise<void>
+}
+```
+
+Event handlers for custom application events. Maps event topics to handler functions for event-driven architectures.
+
+### editor
+
+```typescript
+editor?: IMastraEditor
+```
+
+Editor instance for handling agent instantiation and configuration. The editor handles complex instantiation logic including memory resolution.
+
+## Example
+
+```typescript
+import { Mastra, type Config } from '@mastra/core';
+import { Agent } from '@mastra/core/agent';
+import { LibSQLStore } from '@mastra/libsql';
+import { PineconeVector } from '@mastra/pinecone';
+import { PinoLogger } from '@mastra/pino';
+
+const config: Config = {
+  agents: {
+    assistant: new Agent({
+      id: 'assistant',
+      name: 'Assistant',
+      instructions: 'You are a helpful assistant',
+      model: 'openai/gpt-5'
+    })
+  },
+  storage: new LibSQLStore({
+    id: 'mastra-storage',
+    url: process.env.DATABASE_URL
+  }),
+  vectors: {
+    knowledge: new PineconeVector({
+      apiKey: process.env.PINECONE_API_KEY,
+      indexName: 'knowledge-base'
+    })
+  },
+  logger: new PinoLogger({ name: 'MyApp' }),
+  workflows: {
+    dataProcessor: myWorkflow
+  }
+};
+
+const mastra = new Mastra(config);
+```

@@ -1,0 +1,245 @@
+---
+title: 'Creating an HTTP Server'
+description: 'Set up an HTTP server to expose your Mastra agents and workflows'
+---
+
+This guide walks through creating a production-ready HTTP server for your Mastra agents and workflows.
+
+## Basic Server Setup
+
+First, install the server package and your preferred adapter:
+
+```bash
+npm install @mastra/server @mastra/hono hono @hono/node-server
+```
+
+Create a server file that initializes your Mastra instance and server:
+
+```typescript server.ts
+import { Mastra } from '@mastra/core';
+import { MastraServer } from '@mastra/hono';
+import { Hono } from 'hono';
+import { serve } from '@hono/node-server';
+
+// Initialize your Mastra instance
+const mastra = new Mastra({
+  agents: {
+    myAgent: {
+      name: 'My Agent',
+      instructions: 'You are a helpful assistant',
+      model: 'gpt-4',
+    },
+  },
+});
+
+// Create HTTP app
+const app = new Hono();
+
+// Initialize Mastra server
+const server = new MastraServer({
+  app,
+  mastra,
+  prefix: '/api',
+});
+
+// Register all routes
+await server.init();
+
+// Start the server
+serve({
+  fetch: app.fetch,
+  port: 3000,
+});
+
+console.log('Server running on http://localhost:3000');
+```
+
+## Server Configuration Options
+
+### URL Prefix
+
+All routes are mounted under a configurable prefix:
+
+```typescript
+const server = new MastraServer({
+  app,
+  mastra,
+  prefix: '/api/v1', // Routes will be /api/v1/agents, /api/v1/workflows, etc.
+});
+```
+
+### Body Size Limits
+
+Configure maximum request body size:
+
+```typescript
+const server = new MastraServer({
+  app,
+  mastra,
+  bodyLimitOptions: {
+    maxSize: 10 * 1024 * 1024, // 10MB
+    onError: (error) => ({
+      error: 'Request too large',
+      maxSize: '10MB',
+    }),
+  },
+});
+```
+
+### Stream Options
+
+Control sensitive data redaction in streaming responses:
+
+```typescript
+const server = new MastraServer({
+  app,
+  mastra,
+  streamOptions: {
+    redact: true, // Default: true - redacts system prompts, tool definitions, API keys
+  },
+});
+```
+
+<Note>
+Set `redact: false` only in development or for internal services that require full request data.
+</Note>
+
+### MCP Transport Options
+
+Configure Model Context Protocol transport for serverless environments:
+
+```typescript
+const server = new MastraServer({
+  app,
+  mastra,
+  mcpOptions: {
+    serverless: true, // Run without session management
+    sessionIdGenerator: () => crypto.randomUUID(),
+  },
+});
+```
+
+## OpenAPI Documentation
+
+Expose an OpenAPI specification for your server:
+
+```typescript
+const server = new MastraServer({
+  app,
+  mastra,
+  openapiPath: '/openapi.json',
+});
+
+await server.init();
+
+// OpenAPI spec available at http://localhost:3000/api/openapi.json
+```
+
+## Express Adapter Example
+
+Using Express instead of Hono:
+
+```typescript
+import express from 'express';
+import { MastraServer } from '@mastra/express';
+import { Mastra } from '@mastra/core';
+
+const mastra = new Mastra({ /* config */ });
+
+const app = express();
+
+// Express requires body parsing middleware
+app.use(express.json());
+
+const server = new MastraServer({
+  app,
+  mastra,
+  prefix: '/api',
+});
+
+await server.init();
+
+app.listen(3000, () => {
+  console.log('Server running on http://localhost:3000');
+});
+```
+
+## Testing Your Server
+
+Once your server is running, test the endpoints:
+
+```bash
+# List available agents
+curl http://localhost:3000/api/agents
+
+# Generate agent response
+curl -X POST http://localhost:3000/api/agents/myAgent/generate \
+  -H "Content-Type: application/json" \
+  -d '{"messages": [{"role": "user", "content": "Hello!"}]}'
+
+# Stream agent response
+curl -X POST http://localhost:3000/api/agents/myAgent/stream \
+  -H "Content-Type: application/json" \
+  -d '{"messages": [{"role": "user", "content": "Hello!"}]}'
+```
+
+## Production Considerations
+
+### Environment Variables
+
+Store configuration in environment variables:
+
+```typescript
+const PORT = process.env.PORT || 3000;
+const API_PREFIX = process.env.API_PREFIX || '/api';
+
+const server = new MastraServer({
+  app,
+  mastra,
+  prefix: API_PREFIX,
+});
+
+serve({ fetch: app.fetch, port: Number(PORT) });
+```
+
+### Error Handling
+
+The server automatically handles errors and returns appropriate HTTP status codes:
+
+- `400` - Invalid request (validation errors)
+- `401` - Authentication required
+- `403` - Access denied
+- `413` - Request too large
+- `500` - Internal server error
+
+### Request Context
+
+Pass request-scoped data using `requestContext`:
+
+```typescript
+// Client sends request context
+fetch('/api/agents/myAgent/generate', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    messages: [{ role: 'user', content: 'Hello' }],
+    requestContext: {
+      userId: '123',
+      sessionId: 'abc',
+    },
+  }),
+});
+```
+
+This context is available in your agent code via the `RequestContext` API.
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Routes & Handlers" icon="route" href="/server/routes">
+    Explore available routes and handlers
+  </Card>
+  <Card title="Middleware" icon="layer-group" href="/server/middleware">
+    Add authentication and custom middleware
+  </Card>
+</CardGroup>

@@ -1,0 +1,293 @@
+---
+title: Clerk Authentication
+description: Modern user management and authentication for Mastra with Clerk
+---
+
+Clerk provides complete user management and authentication with pre-built UI components and powerful APIs.
+
+## Installation
+
+<CodeGroup>
+```bash npm
+npm install @mastra/auth-clerk
+```
+
+```bash pnpm
+pnpm add @mastra/auth-clerk
+```
+
+```bash yarn
+yarn add @mastra/auth-clerk
+```
+</CodeGroup>
+
+## Configuration
+
+<Steps>
+  <Step title="Get Clerk Credentials">
+    Sign up at [Clerk](https://clerk.com) and create an application. Get your:
+    - Secret Key
+    - Publishable Key
+    - JWKS URI (from the API Keys page)
+  </Step>
+
+  <Step title="Set Environment Variables">
+    ```bash .env
+    CLERK_SECRET_KEY=sk_test_...
+    CLERK_PUBLISHABLE_KEY=pk_test_...
+    CLERK_JWKS_URI=https://your-domain.clerk.accounts.dev/.well-known/jwks.json
+    ```
+  </Step>
+
+  <Step title="Import and Configure">
+    ```typescript
+    import { MastraAuthClerk } from '@mastra/auth-clerk';
+    import { Mastra } from '@mastra/core';
+
+    const auth = new MastraAuthClerk();
+
+    const mastra = new Mastra({
+      server: {
+        auth,
+      },
+    });
+    ```
+  </Step>
+</Steps>
+
+## Configuration Options
+
+<ParamField path="secretKey" type="string">
+  Clerk secret key. Defaults to `process.env.CLERK_SECRET_KEY`
+</ParamField>
+
+<ParamField path="publishableKey" type="string">
+  Clerk publishable key. Defaults to `process.env.CLERK_PUBLISHABLE_KEY`
+</ParamField>
+
+<ParamField path="jwksUri" type="string">
+  JWKS URI for token verification. Defaults to `process.env.CLERK_JWKS_URI`
+</ParamField>
+
+<ParamField path="name" type="string" default="clerk">
+  Provider name identifier
+</ParamField>
+
+## Usage Examples
+
+### Basic Setup
+
+```typescript
+import { Mastra } from '@mastra/core';
+import { MastraAuthClerk } from '@mastra/auth-clerk';
+import { MastraServer } from '@mastra/hono';
+import { Hono } from 'hono';
+
+const mastra = new Mastra({
+  server: {
+    auth: new MastraAuthClerk(),
+  },
+});
+
+const app = new Hono();
+const server = new MastraServer({ mastra, app });
+
+// All routes are now protected by Clerk authentication
+```
+
+### Explicit Configuration
+
+```typescript
+const auth = new MastraAuthClerk({
+  secretKey: process.env.CLERK_SECRET_KEY!,
+  publishableKey: process.env.CLERK_PUBLISHABLE_KEY!,
+  jwksUri: process.env.CLERK_JWKS_URI!,
+  name: 'clerk-auth',
+});
+
+const mastra = new Mastra({
+  server: {
+    auth,
+  },
+});
+```
+
+### Custom Authorization
+
+```typescript
+const auth = new MastraAuthClerk({
+  authorizeUser: async (user) => {
+    // Custom authorization logic
+    return user.sub.startsWith('user_') && user.email_verified === true;
+  },
+});
+
+const mastra = new Mastra({
+  server: {
+    auth,
+  },
+});
+```
+
+## Client Integration
+
+### React with Clerk
+
+```tsx
+import { ClerkProvider, SignedIn, SignedOut, SignInButton, UserButton } from '@clerk/nextjs';
+
+export default function App() {
+  return (
+    <ClerkProvider>
+      <SignedIn>
+        <UserButton />
+        <MyMastraComponent />
+      </SignedIn>
+      <SignedOut>
+        <SignInButton />
+      </SignedOut>
+    </ClerkProvider>
+  );
+}
+```
+
+### Making Authenticated Requests
+
+```typescript
+import { useAuth } from '@clerk/nextjs';
+
+function MyMastraComponent() {
+  const { getToken } = useAuth();
+
+  const callMastraAPI = async () => {
+    const token = await getToken();
+
+    const response = await fetch('http://localhost:4111/api/mastra/agents', {
+      headers: {
+        'Authorization': `Bearer ${token}`,
+      },
+    });
+
+    const data = await response.json();
+    console.log(data);
+  };
+
+  return <button onClick={callMastraAPI}>Call Mastra</button>;
+}
+```
+
+## Token Verification
+
+Mastra automatically verifies Clerk JWT tokens:
+
+1. **Token Extraction**: Bearer token from `Authorization` header
+2. **JWKS Verification**: Validates token signature using Clerk's JWKS endpoint
+3. **Claims Validation**: Checks token expiration and issuer
+4. **Authorization**: Calls custom `authorizeUser` function if provided
+
+## User Object
+
+The authenticated user object contains standard JWT claims:
+
+```typescript
+interface ClerkUser {
+  sub: string; // User ID
+  email?: string;
+  email_verified?: boolean;
+  name?: string;
+  picture?: string;
+  // ... other JWT claims
+}
+```
+
+## Authentication Flow
+
+```mermaid
+sequenceDiagram
+    Client->>Clerk: Sign in
+    Clerk->>Client: JWT token
+    Client->>Mastra: Request with Bearer token
+    Mastra->>Clerk JWKS: Verify token signature
+    Clerk JWKS->>Mastra: Valid signature
+    Mastra->>Client: Authorized response
+```
+
+## Best Practices
+
+<Card title="Use Environment Variables" icon="shield">
+  Store Clerk credentials in environment variables, never hardcode them.
+</Card>
+
+<Card title="Enable Email Verification" icon="envelope-circle-check">
+  Require email verification in your authorization logic for added security.
+</Card>
+
+<Card title="Token Expiration" icon="clock">
+  Tokens expire automatically. Use Clerk's session management to refresh tokens.
+</Card>
+
+<Card title="Production Keys" icon="key">
+  Use separate Clerk applications for development and production.
+</Card>
+
+## Clerk Features
+
+### Pre-built Components
+
+Clerk provides ready-to-use UI components:
+- Sign In / Sign Up forms
+- User profile management
+- Multi-factor authentication
+- Social OAuth providers
+
+### Advanced Features
+
+- **Organizations**: Multi-tenant support
+- **Roles & Permissions**: Fine-grained access control
+- **Sessions**: Device-aware session management
+- **Webhooks**: Real-time user event notifications
+
+## Troubleshooting
+
+### Invalid JWKS URI
+
+Ensure your JWKS URI matches your Clerk domain:
+
+```bash
+# Correct format
+CLERK_JWKS_URI=https://your-app.clerk.accounts.dev/.well-known/jwks.json
+```
+
+### Token Verification Failed
+
+Check that:
+1. Token is not expired
+2. JWKS URI is correct
+3. Secret key matches your Clerk application
+
+### Missing Authorization Header
+
+Ensure client includes Bearer token:
+
+```typescript
+headers: {
+  'Authorization': `Bearer ${token}`,
+}
+```
+
+## Related Resources
+
+<CardGroup cols={2}>
+  <Card title="Auth0" icon="shield" href="/integrations/auth/auth0">
+    Alternative enterprise identity platform
+  </Card>
+  <Card title="Supabase Auth" icon="database" href="/integrations/auth/supabase">
+    Open-source authentication
+  </Card>
+  <Card title="Clerk Documentation" icon="book" href="https://clerk.com/docs">
+    Official Clerk documentation
+  </Card>
+  <Card title="Clerk Dashboard" icon="browser" href="https://dashboard.clerk.com">
+    Manage applications and users
+  </Card>
+</CardGroup>

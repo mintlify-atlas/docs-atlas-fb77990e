@@ -1,0 +1,461 @@
+---
+title: 'MastraMemory'
+description: 'Abstract base class for implementing conversation memory systems'
+---
+
+## Overview
+
+`MastraMemory` is the abstract base class for implementing conversation memory systems in Mastra. It provides thread-based conversation organization, optional vector database integration for semantic similarity search, and working memory templates for structured conversation state.
+
+## Type Definition
+
+```typescript
+abstract class MastraMemory extends MastraBase {
+  readonly id: string;
+  MAX_CONTEXT_TOKENS?: number;
+  protected _storage?: MastraCompositeStore;
+  vector?: MastraVector;
+  embedder?: MastraEmbeddingModel<string>;
+  embedderOptions?: MastraEmbeddingOptions;
+  protected threadConfig: MemoryConfig;
+}
+```
+
+## Constructor
+
+```typescript
+constructor(config: {
+  id?: string;
+  name: string;
+  options?: MemoryConfig;
+  storage?: MastraCompositeStore;
+  vector?: MastraVector;
+  embedder?: EmbeddingModelId | MastraEmbeddingModel<string>;
+  embedderOptions?: MastraEmbeddingOptions;
+})
+```
+
+<ParamField path="config" type="object" required>
+  Memory configuration
+
+  <Expandable title="properties">
+    <ParamField path="id" type="string" optional>
+      Unique identifier for the memory instance. Defaults to `name` if not provided.
+    </ParamField>
+
+    <ParamField path="name" type="string" required>
+      Name of the memory instance
+    </ParamField>
+
+    <ParamField path="options" type="MemoryConfig" optional>
+      Memory configuration options
+    </ParamField>
+
+    <ParamField path="storage" type="MastraCompositeStore" optional>
+      Storage provider for persisting memory data
+    </ParamField>
+
+    <ParamField path="vector" type="MastraVector" optional>
+      Vector store for semantic recall (required if semanticRecall is enabled)
+    </ParamField>
+
+    <ParamField path="embedder" type="EmbeddingModelId | MastraEmbeddingModel" optional>
+      Embedding model for semantic recall (required if semanticRecall is enabled)
+    </ParamField>
+
+    <ParamField path="embedderOptions" type="MastraEmbeddingOptions" optional>
+      Options for the embedding model
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+## Properties
+
+<ResponseField name="id" type="string">
+  Unique identifier for the memory instance
+</ResponseField>
+
+<ResponseField name="MAX_CONTEXT_TOKENS" type="number | undefined">
+  Maximum context tokens to maintain
+</ResponseField>
+
+<ResponseField name="storage" type="MastraCompositeStore">
+  The storage provider (throws error if accessed before initialization)
+</ResponseField>
+
+<ResponseField name="vector" type="MastraVector | undefined">
+  Vector store for semantic search
+</ResponseField>
+
+<ResponseField name="embedder" type="MastraEmbeddingModel | undefined">
+  Embedding model for generating vectors
+</ResponseField>
+
+<ResponseField name="embedderOptions" type="MastraEmbeddingOptions | undefined">
+  Options for the embedding model
+</ResponseField>
+
+<ResponseField name="hasOwnStorage" type="boolean">
+  Whether this memory instance has its own storage configured
+</ResponseField>
+
+## Abstract Methods
+
+### getThreadById
+
+```typescript
+abstract getThreadById(params: { threadId: string }): Promise<StorageThreadType | null>
+```
+
+Retrieves a specific thread by its ID.
+
+<ParamField path="params.threadId" type="string" required>
+  The unique identifier of the thread
+</ParamField>
+
+<ResponseField name="thread" type="StorageThreadType | null">
+  The thread or null if not found
+</ResponseField>
+
+### listThreads
+
+```typescript
+abstract listThreads(args: StorageListThreadsInput): Promise<StorageListThreadsOutput>
+```
+
+Lists threads with optional filtering by resourceId and metadata.
+
+<ParamField path="args" type="StorageListThreadsInput" required>
+  Query parameters
+  <Expandable title="properties">
+    <ParamField path="filter.resourceId" type="string" optional>
+      Optional resource ID to filter by
+    </ParamField>
+    <ParamField path="filter.metadata" type="Record<string, unknown>" optional>
+      Optional metadata key-value pairs to filter by (AND logic)
+    </ParamField>
+    <ParamField path="page" type="number" optional default="0">
+      Zero-indexed page number for pagination
+    </ParamField>
+    <ParamField path="perPage" type="number | false" optional default="100">
+      Number of items per page, or false to fetch all
+    </ParamField>
+    <ParamField path="orderBy" type="StorageOrderBy" optional>
+      Optional sorting configuration
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ResponseField name="result" type="StorageListThreadsOutput">
+  Paginated thread results with metadata
+</ResponseField>
+
+### saveThread
+
+```typescript
+abstract saveThread(params: {
+  thread: StorageThreadType;
+  memoryConfig?: MemoryConfig;
+}): Promise<StorageThreadType>
+```
+
+Saves or updates a thread.
+
+<ParamField path="params" type="object" required>
+  <Expandable title="properties">
+    <ParamField path="thread" type="StorageThreadType" required>
+      The thread data to save
+    </ParamField>
+    <ParamField path="memoryConfig" type="MemoryConfig" optional>
+      Optional memory configuration
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ResponseField name="thread" type="StorageThreadType">
+  The saved thread
+</ResponseField>
+
+### saveMessages
+
+```typescript
+abstract saveMessages(args: {
+  messages: MastraDBMessage[];
+  memoryConfig?: MemoryConfig;
+}): Promise<{ messages: MastraDBMessage[]; usage?: { tokens: number } }>
+```
+
+Saves messages to a thread.
+
+<ParamField path="args" type="object" required>
+  <Expandable title="properties">
+    <ParamField path="messages" type="MastraDBMessage[]" required>
+      Array of messages to save
+    </ParamField>
+    <ParamField path="memoryConfig" type="MemoryConfig" optional>
+      Optional memory configuration
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ResponseField name="result" type="{ messages: MastraDBMessage[]; usage?: { tokens: number } }">
+  The saved messages with optional token usage
+</ResponseField>
+
+### recall
+
+```typescript
+abstract recall(args: StorageListMessagesInput & {
+  threadConfig?: MemoryConfig;
+  vectorSearchString?: string;
+}): Promise<{ messages: MastraDBMessage[]; usage?: { tokens: number } }>
+```
+
+Retrieves messages for a specific thread with optional semantic recall.
+
+<ParamField path="args" type="object" required>
+  <Expandable title="properties">
+    <ParamField path="threadId" type="string | string[]" required>
+      Thread ID(s) to query messages from
+    </ParamField>
+    <ParamField path="resourceId" type="string" optional>
+      Optional resource ID for validation
+    </ParamField>
+    <ParamField path="vectorSearchString" type="string" optional>
+      Optional search string for semantic recall
+    </ParamField>
+    <ParamField path="threadConfig" type="MemoryConfig" optional>
+      Optional memory configuration
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ResponseField name="result" type="{ messages: MastraDBMessage[]; usage?: { tokens: number } }">
+  Array of messages in mastra-db format with optional token usage
+</ResponseField>
+
+### deleteThread
+
+```typescript
+abstract deleteThread(threadId: string): Promise<void>
+```
+
+Deletes a thread.
+
+<ParamField path="threadId" type="string" required>
+  The ID of the thread to delete
+</ParamField>
+
+## Public Methods
+
+### createThread
+
+```typescript
+createThread(params: {
+  resourceId: string;
+  threadId?: string;
+  title?: string;
+  metadata?: Record<string, unknown>;
+  memoryConfig?: MemoryConfig;
+  saveThread?: boolean;
+}): Promise<StorageThreadType>
+```
+
+Helper method to create a new thread.
+
+<ParamField path="params" type="object" required>
+  <Expandable title="properties">
+    <ParamField path="resourceId" type="string" required>
+      Resource ID for the thread
+    </ParamField>
+    <ParamField path="threadId" type="string" optional>
+      Optional custom thread ID (auto-generated if not provided)
+    </ParamField>
+    <ParamField path="title" type="string" optional>
+      Optional title for the thread
+    </ParamField>
+    <ParamField path="metadata" type="Record<string, unknown>" optional>
+      Optional metadata for the thread
+    </ParamField>
+    <ParamField path="memoryConfig" type="MemoryConfig" optional>
+      Optional memory configuration
+    </ParamField>
+    <ParamField path="saveThread" type="boolean" optional default="true">
+      Whether to save the thread immediately
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ResponseField name="thread" type="StorageThreadType">
+  The created thread
+</ResponseField>
+
+### getSystemMessage
+
+```typescript
+getSystemMessage(input: {
+  threadId: string;
+  resourceId?: string;
+  memoryConfig?: MemoryConfig;
+}): Promise<string | null>
+```
+
+Get a system message to inject into the conversation. Can be overridden by implementations.
+
+<ParamField path="input" type="object" required>
+  <Expandable title="properties">
+    <ParamField path="threadId" type="string" required>
+      Thread ID
+    </ParamField>
+    <ParamField path="resourceId" type="string" optional>
+      Resource ID
+    </ParamField>
+    <ParamField path="memoryConfig" type="MemoryConfig" optional>
+      Memory configuration
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ResponseField name="message" type="string | null">
+  The system message, or null
+</ResponseField>
+
+### listTools
+
+```typescript
+listTools(config?: MemoryConfig): Record<string, ToolAction>
+```
+
+Get tools that should be available to the agent. Can be overridden by implementations.
+
+<ParamField path="config" type="MemoryConfig" optional>
+  Memory configuration
+</ParamField>
+
+<ResponseField name="tools" type="Record<string, ToolAction>">
+  Tools provided by this memory instance
+</ResponseField>
+
+### setStorage
+
+```typescript
+setStorage(storage: MastraCompositeStore): void
+```
+
+Sets the storage provider.
+
+<ParamField path="storage" type="MastraCompositeStore" required>
+  The storage provider to use
+</ParamField>
+
+### setVector
+
+```typescript
+setVector(vector: MastraVector): void
+```
+
+Sets the vector store.
+
+<ParamField path="vector" type="MastraVector" required>
+  The vector store to use
+</ParamField>
+
+### setEmbedder
+
+```typescript
+setEmbedder(
+  embedder: EmbeddingModelId | MastraEmbeddingModel<string>,
+  embedderOptions?: MastraEmbeddingOptions
+): void
+```
+
+Sets the embedding model.
+
+<ParamField path="embedder" type="EmbeddingModelId | MastraEmbeddingModel" required>
+  The embedding model to use
+</ParamField>
+
+<ParamField path="embedderOptions" type="MastraEmbeddingOptions" optional>
+  Options for the embedding model
+</ParamField>
+
+### getMergedThreadConfig
+
+```typescript
+getMergedThreadConfig(config?: MemoryConfig): MemoryConfig
+```
+
+Merges provided config with instance defaults.
+
+<ParamField path="config" type="MemoryConfig" optional>
+  Configuration to merge
+</ParamField>
+
+<ResponseField name="config" type="MemoryConfig">
+  The merged configuration
+</ResponseField>
+
+### estimateTokens
+
+```typescript
+estimateTokens(text: string): number
+```
+
+Estimates the number of tokens in a text string.
+
+<ParamField path="text" type="string" required>
+  The text to estimate
+</ParamField>
+
+<ResponseField name="tokens" type="number">
+  Estimated token count
+</ResponseField>
+
+## Example Implementation
+
+```typescript
+import { MastraMemory } from '@mastra/core/memory';
+
+export class MyCustomMemory extends MastraMemory {
+  async getThreadById({ threadId }: { threadId: string }) {
+    // Implementation
+    return this.storage.getThreadById(threadId);
+  }
+
+  async listThreads(args: StorageListThreadsInput) {
+    // Implementation
+    return this.storage.listThreads(args);
+  }
+
+  async saveThread({ thread, memoryConfig }) {
+    // Implementation
+    return this.storage.saveThread(thread);
+  }
+
+  async saveMessages({ messages, memoryConfig }) {
+    // Implementation
+    return this.storage.saveMessages(messages);
+  }
+
+  async recall(args) {
+    // Implementation with optional semantic recall
+    const messages = await this.storage.listMessages(args);
+    
+    if (args.vectorSearchString && this.vector && this.embedder) {
+      // Perform semantic search
+      const results = await this.vector.query({
+        query: args.vectorSearchString,
+        topK: 5
+      });
+      // Merge with chronological messages
+    }
+    
+    return { messages };
+  }
+
+  async deleteThread(threadId: string) {
+    // Implementation
+    await this.storage.deleteThread(threadId);
+  }
+}
+```

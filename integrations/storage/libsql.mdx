@@ -1,0 +1,270 @@
+---
+title: LibSQL Storage
+description: Use LibSQL/Turso for Mastra storage with SQLite compatibility and edge deployment
+---
+
+LibSQL is a SQLite-compatible database that powers Turso. It provides both local file-based storage and cloud-hosted databases with edge replication.
+
+## Installation
+
+<CodeGroup>
+```bash npm
+npm install @mastra/libsql
+```
+
+```bash pnpm
+pnpm add @mastra/libsql
+```
+
+```bash yarn
+yarn add @mastra/libsql
+```
+</CodeGroup>
+
+## Configuration
+
+LibSQLStore supports both local file-based databases and remote Turso databases.
+
+### Local File Database
+
+<Steps>
+  <Step title="Import LibSQLStore">
+    ```typescript
+    import { LibSQLStore } from '@mastra/libsql';
+    ```
+  </Step>
+
+  <Step title="Create storage instance">
+    ```typescript
+    const storage = new LibSQLStore({
+      id: 'my-storage',
+      url: 'file:./dev.db',
+    });
+    ```
+  </Step>
+
+  <Step title="Configure Mastra">
+    ```typescript
+    import { Mastra } from '@mastra/core';
+
+    const mastra = new Mastra({
+      storage,
+    });
+    ```
+  </Step>
+</Steps>
+
+### Remote Turso Database
+
+```typescript
+import { LibSQLStore } from '@mastra/libsql';
+
+const storage = new LibSQLStore({
+  id: 'turso-storage',
+  url: process.env.TURSO_URL!,
+  authToken: process.env.TURSO_AUTH_TOKEN!,
+});
+```
+
+### In-Memory Database
+
+For testing purposes:
+
+```typescript
+const storage = new LibSQLStore({
+  id: 'test-storage',
+  url: 'file::memory:',
+});
+```
+
+## Configuration Options
+
+<ParamField path="id" type="string" required>
+  Unique identifier for the storage instance
+</ParamField>
+
+<ParamField path="url" type="string" required>
+  Database URL. Can be:
+  - `file:./path/to/db.db` - Local file database
+  - `file::memory:` - In-memory database
+  - `libsql://your-db.turso.io` - Remote Turso database
+</ParamField>
+
+<ParamField path="authToken" type="string">
+  Authentication token for remote Turso databases
+</ParamField>
+
+<ParamField path="maxRetries" type="number" default={5}>
+  Maximum retries for write operations on SQLITE_BUSY errors
+</ParamField>
+
+<ParamField path="initialBackoffMs" type="number" default={100}>
+  Initial backoff time in milliseconds for retries (doubles with each retry)
+</ParamField>
+
+<ParamField path="disableInit" type="boolean" default={false}>
+  Disable automatic table initialization. Useful for CI/CD pipelines where you want to control when migrations run
+</ParamField>
+
+## Usage Examples
+
+### Access Storage Domains
+
+```typescript
+const storage = new LibSQLStore({
+  id: 'my-storage',
+  url: 'file:./dev.db',
+});
+
+// Access memory domain
+const memory = await storage.getStore('memory');
+await memory?.saveThread({ thread });
+
+// Access workflows domain
+const workflows = await storage.getStore('workflows');
+await workflows?.persistWorkflowSnapshot({ 
+  workflowName: 'my-workflow',
+  runId: 'run-123',
+  snapshot 
+});
+```
+
+### Environment-Based Configuration
+
+```typescript
+const storage = new LibSQLStore({
+  id: 'storage',
+  url: process.env.NODE_ENV === 'production'
+    ? process.env.TURSO_URL!
+    : 'file:./dev.db',
+  authToken: process.env.NODE_ENV === 'production'
+    ? process.env.TURSO_AUTH_TOKEN
+    : undefined,
+});
+```
+
+### Manual Migration Control
+
+```typescript
+// In CI/CD script with admin credentials
+const storage = new LibSQLStore({
+  id: 'storage',
+  url: process.env.DATABASE_URL!,
+  authToken: process.env.ADMIN_TOKEN!,
+  disableInit: false,
+});
+await storage.init(); // Explicitly run migrations
+
+// In runtime with limited credentials
+const storage = new LibSQLStore({
+  id: 'storage',
+  url: process.env.DATABASE_URL!,
+  authToken: process.env.RUNTIME_TOKEN!,
+  disableInit: true, // Skip auto-init
+});
+```
+
+## Vector Store Support
+
+LibSQL also provides vector storage capabilities:
+
+```typescript
+import { LibSQLVector } from '@mastra/libsql';
+
+const vectorStore = new LibSQLVector({
+  id: 'vectors',
+  url: 'file:./vectors.db',
+});
+
+const mastra = new Mastra({
+  vectors: {
+    embeddings: vectorStore,
+  },
+});
+```
+
+See [Vector Store documentation](/integrations/vectors/libsql) for more details.
+
+## Storage Domains
+
+LibSQL storage supports all Mastra storage domains:
+
+- `memory` - Thread-based conversation persistence
+- `workflows` - Workflow execution snapshots
+- `observability` - Telemetry and logging
+- `agents` - Agent configurations
+- `datasets` - Training and evaluation datasets
+- `experiments` - Evaluation experiment results
+- `promptBlocks` - Reusable prompt templates
+- `scorerDefinitions` - Evaluation scorer configurations
+- `mcpClients` - MCP client configurations
+- `mcpServers` - MCP server configurations
+- `workspaces` - Workspace metadata
+- `skills` - Agent skill definitions
+- `blobs` - Binary large object storage
+
+## Performance Considerations
+
+### WAL Mode
+
+LibSQL automatically enables WAL (Write-Ahead Logging) mode for file-based databases to improve concurrency:
+
+```typescript
+// This is handled automatically
+PRAGMA journal_mode=WAL;
+PRAGMA busy_timeout = 5000;
+```
+
+### Retry Strategy
+
+Write operations automatically retry on SQLITE_BUSY errors with exponential backoff:
+
+```typescript
+const storage = new LibSQLStore({
+  id: 'storage',
+  url: 'file:./db.db',
+  maxRetries: 10, // Increase for high-concurrency scenarios
+  initialBackoffMs: 50, // Start with shorter backoff
+});
+```
+
+## Best Practices
+
+<Card title="Local Development" icon="laptop-code">
+  Use file-based databases for local development:
+  ```typescript
+  url: 'file:./dev.db'
+  ```
+</Card>
+
+<Card title="Production Deployment" icon="cloud">
+  Use Turso for production with edge replication:
+  ```typescript
+  url: process.env.TURSO_URL!,
+  authToken: process.env.TURSO_AUTH_TOKEN!
+  ```
+</Card>
+
+<Card title="Testing" icon="flask">
+  Use in-memory databases for tests:
+  ```typescript
+  url: 'file::memory:'
+  ```
+</Card>
+
+## Related Resources
+
+<CardGroup cols={2}>
+  <Card title="PostgreSQL Storage" icon="elephant" href="/integrations/storage/postgres">
+    Alternative SQL storage with advanced features
+  </Card>
+  <Card title="MongoDB Storage" icon="leaf" href="/integrations/storage/mongodb">
+    Document-based NoSQL storage
+  </Card>
+  <Card title="Turso Documentation" icon="book" href="https://docs.turso.tech">
+    Official Turso database documentation
+  </Card>
+  <Card title="LibSQL GitHub" icon="github" href="https://github.com/tursodatabase/libsql">
+    LibSQL open-source repository
+  </Card>
+</CardGroup>

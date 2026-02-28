@@ -1,0 +1,555 @@
+---
+title: 'Mastra'
+description: 'Central orchestrator class for managing agents, workflows, storage, logging, observability, and more'
+---
+
+## Overview
+
+The `Mastra` class serves as the main entry point and registry for all components in a Mastra application. It coordinates the interaction between agents, workflows, storage systems, and other services.
+
+## Constructor
+
+<ParamField path="config" type="Config" optional>
+  Configuration object for initializing a Mastra instance
+
+  <Expandable title="properties">
+    <ParamField path="agents" type="Record<string, Agent | ToolLoopAgent>" optional>
+      Agents are autonomous systems that can make decisions and take actions. Accepts both Mastra Agent instances and AI SDK v6 ToolLoopAgent instances.
+    </ParamField>
+
+    <ParamField path="storage" type="MastraCompositeStore" optional>
+      Storage provider for persisting data, conversation history, and workflow state. Required for agent memory and workflow persistence.
+    </ParamField>
+
+    <ParamField path="vectors" type="Record<string, MastraVector>" optional>
+      Vector stores for semantic search and retrieval-augmented generation (RAG). Used for storing and querying embeddings.
+    </ParamField>
+
+    <ParamField path="logger" type="IMastraLogger | false" optional>
+      Logger implementation for application logging and debugging. Set to `false` to disable logging entirely. Defaults to `INFO` level in development, `WARN` in production.
+    </ParamField>
+
+    <ParamField path="workflows" type="Record<string, Workflow>" optional>
+      Workflows provide type-safe, composable task execution with built-in error handling.
+    </ParamField>
+
+    <ParamField path="tts" type="Record<string, MastraTTS>" optional>
+      Text-to-speech providers for voice synthesis capabilities.
+    </ParamField>
+
+    <ParamField path="observability" type="ObservabilityEntrypoint" optional>
+      Observability entrypoint for tracking model interactions and tracing. Pass an instance of the Observability class from `@mastra/observability`.
+    </ParamField>
+
+    <ParamField path="idGenerator" type="MastraIdGenerator" optional>
+      Custom ID generator function for creating unique identifiers. Defaults to `crypto.randomUUID()`.
+    </ParamField>
+
+    <ParamField path="deployer" type="MastraDeployer" optional>
+      Deployment provider for publishing applications to cloud platforms.
+    </ParamField>
+
+    <ParamField path="server" type="ServerConfig" optional>
+      Server configuration for HTTP endpoints and middleware.
+    </ParamField>
+
+    <ParamField path="mcpServers" type="Record<string, MCPServerBase>" optional>
+      MCP servers provide tools and resources that agents can use.
+    </ParamField>
+
+    <ParamField path="bundler" type="BundlerConfig" optional>
+      Bundler configuration for packaging and deployment.
+    </ParamField>
+
+    <ParamField path="pubsub" type="PubSub" optional>
+      Pub/sub system for event-driven communication between components. Defaults to `EventEmitterPubSub`.
+    </ParamField>
+
+    <ParamField path="scorers" type="Record<string, MastraScorer>" optional>
+      Scorers help assess the quality of agent responses and workflow outputs.
+    </ParamField>
+
+    <ParamField path="tools" type="Record<string, ToolAction>" optional>
+      Tools are reusable functions that agents can use to interact with external systems.
+    </ParamField>
+
+    <ParamField path="processors" type="Record<string, Processor>" optional>
+      Processors transform inputs and outputs for agents and workflows.
+    </ParamField>
+
+    <ParamField path="memory" type="Record<string, MastraMemory>" optional>
+      Memory instances that can be referenced by stored agents. Keys are used to look up memory instances when resolving stored agent configurations.
+    </ParamField>
+
+    <ParamField path="workspace" type="Workspace" optional>
+      Global workspace for file storage, skills, and code execution. Agents inherit this workspace unless they have their own configured.
+    </ParamField>
+
+    <ParamField path="gateways" type="Record<string, MastraModelGateway>" optional>
+      Custom model router gateways for accessing LLM providers. Gateways handle provider-specific authentication, URL construction, and model resolution.
+    </ParamField>
+
+    <ParamField path="events" type="Record<string, EventHandler>" optional>
+      Event handlers for custom application events. Maps event topics to handler functions for event-driven architectures.
+    </ParamField>
+
+    <ParamField path="editor" type="IMastraEditor" optional>
+      Editor instance for handling agent instantiation and configuration. The editor handles complex instantiation logic including memory resolution.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+## Methods
+
+### Agent Management
+
+#### getAgent
+
+```typescript
+getAgent<TAgentName extends keyof TAgents>(name: TAgentName): TAgents[TAgentName]
+```
+
+Retrieves a registered agent by its name.
+
+<ParamField path="name" type="string" required>
+  The name of the agent to retrieve
+</ParamField>
+
+<ResponseField name="agent" type="Agent">
+  The requested agent instance
+</ResponseField>
+
+#### getAgentById
+
+```typescript
+getAgentById<TAgentName extends keyof TAgents>(id: string): TAgents[TAgentName]
+```
+
+Retrieves a registered agent by its unique ID.
+
+<ParamField path="id" type="string" required>
+  The unique ID of the agent
+</ParamField>
+
+<ResponseField name="agent" type="Agent">
+  The requested agent instance
+</ResponseField>
+
+#### listAgents
+
+```typescript
+listAgents(): TAgents
+```
+
+Returns all registered agents as a record keyed by their names.
+
+<ResponseField name="agents" type="Record<string, Agent>">
+  All registered agents
+</ResponseField>
+
+#### addAgent
+
+```typescript
+addAgent<A extends Agent | ToolLoopAgentLike>(
+  agent: A,
+  key?: string,
+  options?: { source?: 'code' | 'stored' }
+): void
+```
+
+Adds a new agent to the Mastra instance dynamically.
+
+<ParamField path="agent" type="Agent | ToolLoopAgent" required>
+  The agent instance to add
+</ParamField>
+
+<ParamField path="key" type="string" optional>
+  Optional custom key for the agent. Defaults to agent.id
+</ParamField>
+
+<ParamField path="options.source" type="'code' | 'stored'" optional>
+  The source of the agent
+</ParamField>
+
+#### removeAgent
+
+```typescript
+removeAgent(keyOrId: string): boolean
+```
+
+Removes an agent from the Mastra instance by its key or ID.
+
+<ParamField path="keyOrId" type="string" required>
+  The agent key or ID to remove
+</ParamField>
+
+<ResponseField name="removed" type="boolean">
+  `true` if an agent was removed, `false` if no agent was found
+</ResponseField>
+
+### Vector Store Management
+
+#### getVector
+
+```typescript
+getVector<TVectorName extends keyof TVectors>(name: TVectorName): TVectors[TVectorName]
+```
+
+Retrieves a registered vector store by its name.
+
+<ParamField path="name" type="string" required>
+  The name of the vector store
+</ParamField>
+
+<ResponseField name="vector" type="MastraVector">
+  The requested vector store instance
+</ResponseField>
+
+#### getVectorById
+
+```typescript
+getVectorById<TVectorName extends keyof TVectors>(id: string): TVectors[TVectorName]
+```
+
+Retrieves a vector store instance by its ID.
+
+<ParamField path="id" type="string" required>
+  The unique ID of the vector store
+</ParamField>
+
+<ResponseField name="vector" type="MastraVector">
+  The requested vector store instance
+</ResponseField>
+
+#### listVectors
+
+```typescript
+listVectors(): TVectors | undefined
+```
+
+Returns all registered vector stores.
+
+<ResponseField name="vectors" type="Record<string, MastraVector> | undefined">
+  All registered vector stores
+</ResponseField>
+
+#### addVector
+
+```typescript
+addVector<V extends MastraVector>(vector: V, key?: string): void
+```
+
+Adds a new vector store to the Mastra instance.
+
+<ParamField path="vector" type="MastraVector" required>
+  The vector store instance to add
+</ParamField>
+
+<ParamField path="key" type="string" optional>
+  Optional custom key for the vector store. Defaults to vector.id
+</ParamField>
+
+### Workflow Management
+
+#### getWorkflow
+
+```typescript
+getWorkflow<TWorkflowId extends keyof TWorkflows>(
+  id: TWorkflowId,
+  options?: { serialized?: boolean }
+): TWorkflows[TWorkflowId]
+```
+
+Retrieves a registered workflow by its ID.
+
+<ParamField path="id" type="string" required>
+  The workflow ID
+</ParamField>
+
+<ParamField path="options.serialized" type="boolean" optional>
+  If `true`, returns a minimal serialized version with just the name
+</ParamField>
+
+<ResponseField name="workflow" type="Workflow">
+  The requested workflow instance
+</ResponseField>
+
+#### getWorkflowById
+
+```typescript
+getWorkflowById<TWorkflowName extends keyof TWorkflows>(id: string): TWorkflows[TWorkflowName]
+```
+
+Retrieves a workflow by its unique ID.
+
+<ParamField path="id" type="string" required>
+  The unique workflow ID
+</ParamField>
+
+<ResponseField name="workflow" type="Workflow">
+  The requested workflow instance
+</ResponseField>
+
+#### listActiveWorkflowRuns
+
+```typescript
+listActiveWorkflowRuns(): Promise<WorkflowRuns>
+```
+
+Returns all currently active workflow runs (running or waiting status).
+
+<ResponseField name="runs" type="WorkflowRuns">
+  Object containing `runs` array and `total` count
+</ResponseField>
+
+#### restartAllActiveWorkflowRuns
+
+```typescript
+restartAllActiveWorkflowRuns(): Promise<void>
+```
+
+Restarts all active workflow runs.
+
+### Storage
+
+#### getStorage
+
+```typescript
+getStorage(): MastraCompositeStore | undefined
+```
+
+Returns the configured storage instance.
+
+<ResponseField name="storage" type="MastraCompositeStore | undefined">
+  The storage instance, or undefined if not configured
+</ResponseField>
+
+### Workspace Management
+
+#### getWorkspace
+
+```typescript
+getWorkspace(): Workspace | undefined
+```
+
+Gets the global workspace instance.
+
+<ResponseField name="workspace" type="Workspace | undefined">
+  The global workspace, or undefined if not configured
+</ResponseField>
+
+#### getWorkspaceById
+
+```typescript
+getWorkspaceById(id: string): Workspace
+```
+
+Retrieves a registered workspace by its ID.
+
+<ParamField path="id" type="string" required>
+  The workspace ID
+</ParamField>
+
+<ResponseField name="workspace" type="Workspace">
+  The requested workspace instance
+</ResponseField>
+
+#### listWorkspaces
+
+```typescript
+listWorkspaces(): Record<string, RegisteredWorkspace>
+```
+
+Returns all registered workspaces.
+
+<ResponseField name="workspaces" type="Record<string, RegisteredWorkspace>">
+  All registered workspaces keyed by their IDs
+</ResponseField>
+
+#### addWorkspace
+
+```typescript
+addWorkspace(
+  workspace: Workspace,
+  key?: string,
+  metadata?: { source?: 'mastra' | 'agent'; agentId?: string; agentName?: string }
+): void
+```
+
+Adds a new workspace to the Mastra instance.
+
+<ParamField path="workspace" type="Workspace" required>
+  The workspace instance to add
+</ParamField>
+
+<ParamField path="key" type="string" optional>
+  Optional custom key for the workspace. Defaults to workspace.id
+</ParamField>
+
+<ParamField path="metadata" type="object" optional>
+  Metadata about the workspace source
+</ParamField>
+
+### Scorer Management
+
+#### listScorers
+
+```typescript
+listScorers(): TScorers | undefined
+```
+
+Returns all registered scorers.
+
+<ResponseField name="scorers" type="Record<string, MastraScorer> | undefined">
+  All registered scorers
+</ResponseField>
+
+#### addScorer
+
+```typescript
+addScorer<S extends MastraScorer>(
+  scorer: S,
+  key?: string,
+  options?: { source?: 'code' | 'stored' }
+): void
+```
+
+Adds a new scorer to the Mastra instance.
+
+<ParamField path="scorer" type="MastraScorer" required>
+  The scorer instance to add
+</ParamField>
+
+<ParamField path="key" type="string" optional>
+  Optional custom key for the scorer. Defaults to scorer.id
+</ParamField>
+
+<ParamField path="options.source" type="'code' | 'stored'" optional>
+  The source of the scorer
+</ParamField>
+
+### ID Generation
+
+#### generateId
+
+```typescript
+generateId(context?: IdGeneratorContext): string
+```
+
+Generates a unique identifier using the configured generator or defaults to `crypto.randomUUID()`.
+
+<ParamField path="context" type="IdGeneratorContext" optional>
+  Optional context information about what type of ID is being generated
+</ParamField>
+
+<ResponseField name="id" type="string">
+  A unique identifier
+</ResponseField>
+
+#### setIdGenerator
+
+```typescript
+setIdGenerator(idGenerator: MastraIdGenerator): void
+```
+
+Sets a custom ID generator function.
+
+<ParamField path="idGenerator" type="MastraIdGenerator" required>
+  Function that generates unique IDs
+</ParamField>
+
+#### getIdGenerator
+
+```typescript
+getIdGenerator(): MastraIdGenerator | undefined
+```
+
+Gets the currently configured ID generator function.
+
+<ResponseField name="generator" type="MastraIdGenerator | undefined">
+  The ID generator function, or undefined if using default
+</ResponseField>
+
+### Other Getters
+
+#### getDeployer
+
+```typescript
+getDeployer(): MastraDeployer | undefined
+```
+
+Gets the currently configured deployment provider.
+
+<ResponseField name="deployer" type="MastraDeployer | undefined">
+  The deployment provider, or undefined if not configured
+</ResponseField>
+
+#### getEditor
+
+```typescript
+getEditor(): IMastraEditor | undefined
+```
+
+Gets the currently configured editor instance.
+
+<ResponseField name="editor" type="IMastraEditor | undefined">
+  The editor instance, or undefined if not configured
+</ResponseField>
+
+#### getLogger
+
+```typescript
+getLogger(): TLogger
+```
+
+Gets the configured logger instance.
+
+<ResponseField name="logger" type="IMastraLogger">
+  The logger instance
+</ResponseField>
+
+## Properties
+
+<ResponseField name="pubsub" type="PubSub">
+  The pub/sub instance for event-driven communication
+</ResponseField>
+
+<ResponseField name="datasets" type="DatasetsManager">
+  The datasets manager for handling evaluation datasets
+</ResponseField>
+
+## Example
+
+```typescript
+import { Mastra } from '@mastra/core';
+import { Agent } from '@mastra/core/agent';
+import { LibSQLStore } from '@mastra/libsql';
+import { PinoLogger } from '@mastra/pino';
+import { Observability, DefaultExporter } from '@mastra/observability';
+
+const mastra = new Mastra({
+  agents: {
+    weatherAgent: new Agent({
+      id: 'weather-agent',
+      name: 'Weather Agent',
+      instructions: 'You provide weather information',
+      model: 'openai/gpt-5',
+      tools: { getWeather }
+    })
+  },
+  storage: new LibSQLStore({ id: 'mastra-storage', url: ':memory:' }),
+  logger: new PinoLogger({ name: 'MyApp' }),
+  observability: new Observability({
+    configs: {
+      default: {
+        serviceName: 'mastra',
+        exporters: [new DefaultExporter()]
+      }
+    }
+  })
+});
+
+// Get and use an agent
+const agent = mastra.getAgent('weatherAgent');
+const response = await agent.generate('What is the weather?');
+```

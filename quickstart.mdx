@@ -1,80 +1,226 @@
 ---
-title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+title: Quickstart
+description: Build your first AI agent with Mastra in minutes
 ---
 
-## Get started in three steps
+This guide will walk you through creating a simple AI agent that can execute tools and respond to queries.
 
-Get your documentation site running locally and make your first customization.
+## What You'll Build
 
-### Step 1: Set up your local environment
+You'll create a stock price agent that can fetch real-time stock information and respond to user queries.
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
+## Prerequisites
+
+- Node.js >= 22.13.0 installed
+- An OpenAI API key (get one at [platform.openai.com](https://platform.openai.com))
+
+<Steps>
+  <Step title="Create a new project">
+    Run the Mastra CLI to scaffold a new project:
+
+    ```bash
+    npm create mastra@latest my-first-agent
+    cd my-first-agent
+    ```
+
+    The CLI will guide you through setup. Choose the "Agent" template when prompted.
+  </Step>
+
+  <Step title="Set up environment variables">
+    Create a `.env` file in your project root and add your OpenAI API key:
+
+    ```bash .env
+    OPENAI_API_KEY=sk-your-api-key-here
+    ```
+
+    <Warning>
+      Never commit your `.env` file to version control. Add it to `.gitignore`.
+    </Warning>
+  </Step>
+
+  <Step title="Create a tool">
+    Create a file at `src/mastra/tools/stock-price.ts`:
+
+    ```typescript src/mastra/tools/stock-price.ts
+    import { createTool } from '@mastra/core/tools';
+    import { z } from 'zod';
+
+    export const stockPrices = createTool({
+      id: 'stock-prices',
+      description: 'Get current stock price for a given symbol',
+      inputSchema: z.object({
+        symbol: z.string().describe('Stock symbol (e.g., AAPL, GOOGL)'),
+      }),
+      outputSchema: z.object({
+        symbol: z.string(),
+        currentPrice: z.number(),
+        change: z.number(),
+      }),
+      execute: async ({ symbol }) => {
+        // This is a mock implementation
+        // In production, you'd call a real stock API
+        const mockPrices: Record<string, any> = {
+          AAPL: { currentPrice: 178.72, change: 2.34 },
+          GOOGL: { currentPrice: 142.56, change: -1.23 },
+          MSFT: { currentPrice: 378.91, change: 5.67 },
+        };
+
+        const data = mockPrices[symbol.toUpperCase()];
+        if (!data) {
+          throw new Error(`Stock symbol ${symbol} not found`);
+        }
+
+        return {
+          symbol: symbol.toUpperCase(),
+          ...data,
+        };
+      },
+    });
+    ```
+
+    <Tip>
+      Tools define the actions your agent can perform. Each tool has an input schema, output schema, and an execute function.
+    </Tip>
+  </Step>
+
+  <Step title="Create an agent">
+    Create a file at `src/mastra/agents/index.ts`:
+
+    ```typescript src/mastra/agents/index.ts
+    import { openai } from '@ai-sdk/openai';
+    import { Agent } from '@mastra/core/agent';
+
+    import { stockPrices } from '../tools/stock-price';
+
+    export const stockAgent = new Agent({
+      id: 'stock-agent',
+      name: 'Stock Agent',
+      instructions:
+        'You are a helpful assistant that provides current stock prices. ' +
+        'When asked about a stock, use the stock price tool to fetch the current price.',
+      model: openai('gpt-4o'),
+      tools: {
+        stockPrices,
+      },
+    });
+    ```
+  </Step>
+
+  <Step title="Configure the Mastra instance">
+    Create a file at `src/mastra/index.ts`:
+
+    ```typescript src/mastra/index.ts
+    import { Mastra } from '@mastra/core/mastra';
+
+    import { stockAgent } from './agents';
+
+    export const mastra = new Mastra({
+      agents: { stockAgent },
+    });
+    ```
+
+    The Mastra instance is the central configuration hub where you register all your agents, workflows, and other components.
+  </Step>
+
+  <Step title="Run your agent">
+    Create a file at `src/index.ts`:
+
+    ```typescript src/index.ts
+    import { mastra } from './mastra';
+
+    async function main() {
+      const stockAgent = mastra.getAgent('stockAgent');
+      
+      const response = await stockAgent.generate(
+        'What is the current stock price of Apple (AAPL)?'
+      );
+
+      console.log('Agent response:', response.text);
+      
+      // Access tool results
+      const toolCall: any = response.toolResults.find(
+        (result: any) => result.toolName === 'stockPrices'
+      );
+
+      if (toolCall) {
+        console.log('Tool result:', toolCall.result);
+      }
+    }
+
+    main();
+    ```
+
+    Run your agent:
+
+    ```bash
+    npx tsx src/index.ts
+    ```
+  </Step>
+
+  <Step title="See the output">
+    You should see output similar to:
+
+    ```
+    Agent response: The current stock price of Apple (AAPL) is $178.72, 
+    with a change of +$2.34.
     
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
-    
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+    Tool result: { symbol: 'AAPL', currentPrice: 178.72, change: 2.34 }
+    ```
 
-### Step 2: Deploy your changes
+    Congratulations! You've successfully created your first Mastra agent.
+  </Step>
+</Steps>
 
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
-    
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+## How It Works
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+1. **Tool Definition**: You defined a `stockPrices` tool that fetches stock data
+2. **Agent Creation**: You created an agent with instructions and gave it access to the tool
+3. **Mastra Registration**: You registered the agent with the Mastra instance
+4. **Execution**: When you called `agent.generate()`, the LLM decided to use the tool, executed it, and formulated a response
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
-
-### Step 3: Go live
-
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
-
-## Next steps
-
-Now that you have your docs running, explore these key features:
+## Next Steps
 
 <CardGroup cols={2}>
-
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
-
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
-
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
-
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
-
+  <Card title="Add Memory" icon="brain" href="/memory">
+    Give your agent conversation history
+  </Card>
+  <Card title="Create Workflows" icon="workflow" href="/workflows">
+    Build multi-step orchestrated processes
+  </Card>
+  <Card title="Add More Tools" icon="tools" href="/tools">
+    Expand your agent's capabilities
+  </Card>
+  <Card title="Deploy" icon="cloud" href="/deployment">
+    Take your agent to production
+  </Card>
 </CardGroup>
 
-<Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
-</Note>
+## Tips
+
+<Tip>
+  **Multiple Models**: You can configure an agent with multiple models for fallback:
+  
+  ```typescript
+  model: [
+    { model: anthropic('claude-3-5-sonnet-20241022') },
+    { model: openai('gpt-4o') },
+    { model: openai('gpt-4o-mini') },
+  ]
+  ```
+</Tip>
+
+<Tip>
+  **Storage**: Add persistence to your agents with storage adapters:
+  
+  ```typescript
+  import { LibSQLStore } from '@mastra/libsql';
+  
+  export const mastra = new Mastra({
+    storage: new LibSQLStore({
+      id: 'my-storage',
+      url: 'file:./mastra.db',
+    }),
+    agents: { stockAgent },
+  });
+  ```
+</Tip>

@@ -1,0 +1,133 @@
+---
+title: Integrations Overview
+description: Explore Mastra's plugin architecture and available integrations for storage, vectors, auth, and servers
+---
+
+Mastra provides a modular plugin architecture that allows you to integrate different storage backends, vector stores, authentication providers, and server adapters into your applications.
+
+## Integration Categories
+
+### Storage Adapters
+
+Storage adapters provide persistence for workflows, memory, observability, and other domains in Mastra:
+
+- **[LibSQL](/integrations/storage/libsql)** - SQLite-compatible storage with Turso support
+- **[PostgreSQL](/integrations/storage/postgres)** - Production-grade relational storage
+- **[MongoDB](/integrations/storage/mongodb)** - Document-based NoSQL storage
+- **[DynamoDB](/integrations/storage/dynamodb)** - AWS serverless NoSQL database
+
+### Vector Stores
+
+Vector stores enable semantic search and similarity matching for RAG applications:
+
+- **[Pinecone](/integrations/vectors/pinecone)** - Managed vector database service
+- **[Qdrant](/integrations/vectors/qdrant)** - Open-source vector search engine
+- **[Chroma](/integrations/vectors/chroma)** - AI-native embedding database
+- **[pgvector](/integrations/vectors/pgvector)** - PostgreSQL vector extension
+
+### Authentication
+
+Authentication providers integrate with Mastra's server authentication system:
+
+- **[Clerk](/integrations/auth/clerk)** - Modern user management and authentication
+- **[Auth0](/integrations/auth/auth0)** - Enterprise identity platform
+- **[Supabase Auth](/integrations/auth/supabase)** - Open-source auth with database integration
+- **[better-auth](/integrations/auth/better-auth)** - Self-hosted authentication framework
+
+### Server Adapters
+
+Server adapters enable Mastra to run on different web frameworks:
+
+- **[Hono](/integrations/server/hono)** - Lightweight, fast web framework
+- **[Express](/integrations/server/express)** - Battle-tested Node.js framework
+
+## Plugin Architecture
+
+Mastra uses dependency injection to compose integrations:
+
+```typescript
+import { Mastra } from '@mastra/core';
+import { PostgresStore } from '@mastra/pg';
+import { PgVector } from '@mastra/pg';
+import { MastraAuthClerk } from '@mastra/auth-clerk';
+import { MastraServer } from '@mastra/hono';
+import { Hono } from 'hono';
+
+const mastra = new Mastra({
+  storage: new PostgresStore({
+    id: 'my-storage',
+    connectionString: process.env.DATABASE_URL!,
+  }),
+  vectors: {
+    embeddings: new PgVector({
+      id: 'embeddings',
+      connectionString: process.env.DATABASE_URL!,
+    }),
+  },
+  server: {
+    auth: new MastraAuthClerk(),
+  },
+});
+
+const app = new Hono();
+const server = new MastraServer({ mastra, app });
+```
+
+## Common Patterns
+
+### Multiple Storage Domains
+
+You can use different storage backends for different purposes:
+
+```typescript
+const mastra = new Mastra({
+  // Use LibSQL for local development
+  storage: new LibSQLStore({
+    id: 'local',
+    url: 'file:./dev.db',
+  }),
+  // Use Postgres for vector operations
+  vectors: {
+    embeddings: new PgVector({
+      id: 'vectors',
+      connectionString: process.env.DATABASE_URL!,
+    }),
+  },
+});
+```
+
+### Environment-Based Configuration
+
+Configure integrations based on environment:
+
+```typescript
+const storage =
+  process.env.NODE_ENV === 'production'
+    ? new PostgresStore({
+        id: 'prod',
+        connectionString: process.env.DATABASE_URL!,
+      })
+    : new LibSQLStore({
+        id: 'dev',
+        url: 'file:./dev.db',
+      });
+
+const mastra = new Mastra({ storage });
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Storage" icon="database" href="/integrations/storage/libsql">
+    Set up persistent storage for workflows and memory
+  </Card>
+  <Card title="Vector Stores" icon="vector-square" href="/integrations/vectors/pinecone">
+    Enable semantic search with vector databases
+  </Card>
+  <Card title="Authentication" icon="shield-halved" href="/integrations/auth/clerk">
+    Secure your Mastra server with auth providers
+  </Card>
+  <Card title="Server Adapters" icon="server" href="/integrations/server/hono">
+    Deploy Mastra on your preferred web framework
+  </Card>
+</CardGroup>

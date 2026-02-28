@@ -1,0 +1,399 @@
+---
+title: PostgreSQL Storage
+description: Production-grade PostgreSQL storage adapter for Mastra with advanced indexing and transaction support
+---
+
+PostgreSQL storage provides enterprise-grade persistence for Mastra with ACID transactions, custom indexes, and schema management.
+
+## Installation
+
+<CodeGroup>
+```bash npm
+npm install @mastra/pg
+```
+
+```bash pnpm
+pnpm add @mastra/pg
+```
+
+```bash yarn
+yarn add @mastra/pg
+```
+</CodeGroup>
+
+## Configuration
+
+### Connection String
+
+<Steps>
+  <Step title="Import PostgresStore">
+    ```typescript
+    import { PostgresStore } from '@mastra/pg';
+    ```
+  </Step>
+
+  <Step title="Create storage with connection string">
+    ```typescript
+    const storage = new PostgresStore({
+      id: 'my-storage',
+      connectionString: process.env.DATABASE_URL!,
+    });
+    ```
+  </Step>
+
+  <Step title="Configure Mastra">
+    ```typescript
+    import { Mastra } from '@mastra/core';
+
+    const mastra = new Mastra({
+      storage,
+    });
+    ```
+  </Step>
+</Steps>
+
+### Host Configuration
+
+```typescript
+const storage = new PostgresStore({
+  id: 'my-storage',
+  host: 'localhost',
+  port: 5432,
+  database: 'mastra',
+  user: 'postgres',
+  password: process.env.PG_PASSWORD!,
+});
+```
+
+### Pre-configured Pool
+
+```typescript
+import { Pool } from 'pg';
+import { PostgresStore } from '@mastra/pg';
+
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL!,
+  max: 20,
+  idleTimeoutMillis: 30000,
+});
+
+const storage = new PostgresStore({
+  id: 'my-storage',
+  pool,
+});
+```
+
+## Configuration Options
+
+<ParamField path="id" type="string" required>
+  Unique identifier for the storage instance
+</ParamField>
+
+<ParamField path="connectionString" type="string">
+  PostgreSQL connection string (e.g., `postgresql://user:pass@host:5432/db`)
+</ParamField>
+
+<ParamField path="host" type="string">
+  Database host (alternative to connectionString)
+</ParamField>
+
+<ParamField path="port" type="number" default={5432}>
+  Database port
+</ParamField>
+
+<ParamField path="database" type="string">
+  Database name
+</ParamField>
+
+<ParamField path="user" type="string">
+  Database user
+</ParamField>
+
+<ParamField path="password" type="string">
+  Database password
+</ParamField>
+
+<ParamField path="ssl" type="boolean | object">
+  SSL configuration for secure connections
+</ParamField>
+
+<ParamField path="schemaName" type="string" default="public">
+  PostgreSQL schema to use for tables
+</ParamField>
+
+<ParamField path="max" type="number" default={20}>
+  Maximum number of connections in the pool
+</ParamField>
+
+<ParamField path="idleTimeoutMillis" type="number" default={30000}>
+  Milliseconds before idle connections are closed
+</ParamField>
+
+<ParamField path="skipDefaultIndexes" type="boolean" default={false}>
+  Skip creating default indexes on tables
+</ParamField>
+
+<ParamField path="indexes" type="object">
+  Custom index configurations per domain
+</ParamField>
+
+<ParamField path="disableInit" type="boolean" default={false}>
+  Disable automatic table initialization
+</ParamField>
+
+## Usage Examples
+
+### Access Storage Domains
+
+```typescript
+const storage = new PostgresStore({
+  id: 'storage',
+  connectionString: process.env.DATABASE_URL!,
+});
+
+// Access memory domain
+const memory = await storage.getStore('memory');
+await memory?.saveThread({ thread });
+
+// Access workflows domain
+const workflows = await storage.getStore('workflows');
+await workflows?.persistWorkflowSnapshot({
+  workflowName: 'my-workflow',
+  runId: 'run-123',
+  snapshot,
+});
+```
+
+### Custom Schema
+
+```typescript
+const storage = new PostgresStore({
+  id: 'storage',
+  connectionString: process.env.DATABASE_URL!,
+  schemaName: 'mastra_prod',
+});
+```
+
+### Direct Database Access
+
+```typescript
+const storage = new PostgresStore({
+  id: 'storage',
+  connectionString: process.env.DATABASE_URL!,
+});
+
+// Execute custom queries
+const result = await storage.db.any(
+  'SELECT * FROM users WHERE active = $1',
+  [true]
+);
+
+// Access the underlying pg.Pool
+const client = await storage.pool.connect();
+try {
+  await client.query('BEGIN');
+  // ... your queries
+  await client.query('COMMIT');
+} finally {
+  client.release();
+}
+```
+
+### Custom Indexes
+
+```typescript
+const storage = new PostgresStore({
+  id: 'storage',
+  connectionString: process.env.DATABASE_URL!,
+  skipDefaultIndexes: false,
+  indexes: {
+    memory: [
+      {
+        columns: ['user_id', 'created_at'],
+        method: 'btree',
+        unique: false,
+      },
+    ],
+    workflows: [
+      {
+        columns: ['workflow_name', 'status'],
+        method: 'btree',
+      },
+    ],
+  },
+});
+```
+
+## Schema Export
+
+Export Mastra schema as SQL DDL for version control:
+
+```typescript
+import { exportSchemas } from '@mastra/pg';
+
+// Export for public schema
+const ddl = exportSchemas();
+
+// Export for custom schema
+const ddl = exportSchemas('mastra_prod');
+
+// Write to file
+import { writeFileSync } from 'fs';
+writeFileSync('schema.sql', ddl);
+```
+
+## Storage Domains
+
+PostgreSQL storage supports all Mastra domains:
+
+- `memory` - Thread-based conversation persistence
+- `workflows` - Workflow execution snapshots  
+- `observability` - Telemetry and logging
+- `agents` - Agent configurations
+- `datasets` - Training and evaluation datasets
+- `experiments` - Evaluation experiment results
+- `promptBlocks` - Reusable prompt templates
+- `scorerDefinitions` - Evaluation scorer configurations
+- `mcpClients` - MCP client configurations
+- `mcpServers` - MCP server configurations
+- `workspaces` - Workspace metadata
+- `skills` - Agent skill definitions
+- `blobs` - Binary large object storage
+
+## Performance Optimization
+
+### Connection Pooling
+
+```typescript
+const storage = new PostgresStore({
+  id: 'storage',
+  connectionString: process.env.DATABASE_URL!,
+  max: 50, // Increase pool size for high concurrency
+  idleTimeoutMillis: 60000, // Keep connections alive longer
+});
+```
+
+### Custom Indexes for Queries
+
+```typescript
+const storage = new PostgresStore({
+  id: 'storage',
+  connectionString: process.env.DATABASE_URL!,
+  indexes: {
+    observability: [
+      {
+        columns: ['trace_id', 'timestamp'],
+        method: 'btree',
+      },
+      {
+        columns: ['span_name'],
+        method: 'hash',
+      },
+    ],
+  },
+});
+```
+
+## SSL Configuration
+
+### Basic SSL
+
+```typescript
+const storage = new PostgresStore({
+  id: 'storage',
+  connectionString: process.env.DATABASE_URL!,
+  ssl: true,
+});
+```
+
+### Custom SSL
+
+```typescript
+import { readFileSync } from 'fs';
+
+const storage = new PostgresStore({
+  id: 'storage',
+  connectionString: process.env.DATABASE_URL!,
+  ssl: {
+    rejectUnauthorized: true,
+    ca: readFileSync('./ca-certificate.crt').toString(),
+  },
+});
+```
+
+## Vector Store Support
+
+PostgreSQL also provides pgvector support:
+
+```typescript
+import { PgVector } from '@mastra/pg';
+
+const vectorStore = new PgVector({
+  id: 'vectors',
+  connectionString: process.env.DATABASE_URL!,
+});
+
+const mastra = new Mastra({
+  vectors: {
+    embeddings: vectorStore,
+  },
+});
+```
+
+See [pgvector documentation](/integrations/vectors/pgvector) for more details.
+
+## Best Practices
+
+<Card title="Use Connection Pooling" icon="water">
+  Let PostgresStore manage the connection pool for optimal performance.
+</Card>
+
+<Card title="Schema Isolation" icon="layer-group">
+  Use custom schemas in multi-tenant deployments:
+  ```typescript
+  schemaName: `tenant_${tenantId}`
+  ```
+</Card>
+
+<Card title="Index Strategy" icon="magnifying-glass">
+  Profile queries and add custom indexes for frequently filtered columns.
+</Card>
+
+<Card title="Connection Limits" icon="gauge-high">
+  Set appropriate pool sizes based on your workload:
+  - API servers: 20-50 connections
+  - Background workers: 5-10 connections
+</Card>
+
+## Cleanup
+
+Close connections when shutting down:
+
+```typescript
+const storage = new PostgresStore({
+  id: 'storage',
+  connectionString: process.env.DATABASE_URL!,
+});
+
+// ... use storage
+
+// Clean up
+await storage.close();
+```
+
+## Related Resources
+
+<CardGroup cols={2}>
+  <Card title="pgvector" icon="vector-square" href="/integrations/vectors/pgvector">
+    PostgreSQL vector extension for embeddings
+  </Card>
+  <Card title="LibSQL Storage" icon="database" href="/integrations/storage/libsql">
+    Lightweight SQLite-compatible storage
+  </Card>
+  <Card title="PostgreSQL Docs" icon="book" href="https://www.postgresql.org/docs/">
+    Official PostgreSQL documentation
+  </Card>
+  <Card title="node-postgres" icon="github" href="https://node-postgres.com/">
+    PostgreSQL client for Node.js
+  </Card>
+</CardGroup>

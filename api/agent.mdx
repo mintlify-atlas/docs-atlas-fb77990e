@@ -1,0 +1,588 @@
+---
+title: 'Agent'
+description: 'AI agent class for creating conversational AI systems with tools, memory, and voice capabilities'
+---
+
+## Overview
+
+The `Agent` class is the foundation for creating AI agents in Mastra. It provides methods for generating responses, streaming interactions, managing memory, and handling voice capabilities.
+
+## Type Parameters
+
+<ParamField path="TAgentId" type="string" default="string">
+  The unique identifier type for the agent
+</ParamField>
+
+<ParamField path="TTools" type="ToolsInput" default="ToolsInput">
+  The tools available to the agent
+</ParamField>
+
+<ParamField path="TOutput" type="any" default="undefined">
+  The structured output type (when using structured output)
+</ParamField>
+
+<ParamField path="TRequestContext" type="Record<string, any>" default="unknown">
+  The request context schema type
+</ParamField>
+
+## Constructor
+
+```typescript
+new Agent(config: AgentConfig<TAgentId, TTools, TOutput, TRequestContext>)
+```
+
+<ParamField path="config" type="AgentConfig" required>
+  Configuration for the agent
+
+  <Expandable title="properties">
+    <ParamField path="id" type="string" required>
+      Identifier for the agent
+    </ParamField>
+
+    <ParamField path="name" type="string" required>
+      Unique identifier for the agent
+    </ParamField>
+
+    <ParamField path="description" type="string" optional>
+      Description of the agent's purpose and capabilities
+    </ParamField>
+
+    <ParamField path="instructions" type="AgentInstructions | DynamicArgument<AgentInstructions>" required>
+      Instructions that guide the agent's behavior. Can be a string, system message object, array of system messages, or a function that returns any of these types dynamically.
+    </ParamField>
+
+    <ParamField path="model" type="MastraModelConfig | ModelWithRetries[]" required>
+      The language model used by the agent. Can be provided statically or resolved at runtime.
+    </ParamField>
+
+    <ParamField path="maxRetries" type="number" optional default="0">
+      Maximum number of retries for model calls in case of failure
+    </ParamField>
+
+    <ParamField path="tools" type="ToolsInput | DynamicArgument<ToolsInput>" optional>
+      Tools that the agent can access. Can be provided statically or resolved dynamically.
+    </ParamField>
+
+    <ParamField path="workflows" type="Record<string, Workflow> | DynamicArgument<Record<string, Workflow>>" optional>
+      Workflows that the agent can execute. Can be static or dynamically resolved.
+    </ParamField>
+
+    <ParamField path="defaultGenerateOptionsLegacy" type="AgentGenerateOptions | DynamicArgument<AgentGenerateOptions>" optional>
+      Default options used when calling `generate()`
+    </ParamField>
+
+    <ParamField path="defaultStreamOptionsLegacy" type="AgentStreamOptions | DynamicArgument<AgentStreamOptions>" optional>
+      Default options used when calling `stream()`
+    </ParamField>
+
+    <ParamField path="defaultOptions" type="AgentExecutionOptions | DynamicArgument<AgentExecutionOptions>" optional>
+      Default options used when calling `stream()` or `generate()` in vNext mode
+    </ParamField>
+
+    <ParamField path="defaultNetworkOptions" type="NetworkOptions | DynamicArgument<NetworkOptions>" optional>
+      Default options used when calling `network()`
+    </ParamField>
+
+    <ParamField path="mastra" type="Mastra" optional>
+      Reference to the Mastra runtime instance (injected automatically)
+    </ParamField>
+
+    <ParamField path="agents" type="Record<string, Agent> | DynamicArgument<Record<string, Agent>>" optional>
+      Sub-agents that the agent can access. Can be provided statically or resolved dynamically.
+    </ParamField>
+
+    <ParamField path="scorers" type="MastraScorers | DynamicArgument<MastraScorers>" optional>
+      Scoring configuration for runtime evaluation and observability
+    </ParamField>
+
+    <ParamField path="memory" type="MastraMemory | DynamicArgument<MastraMemory>" optional>
+      Memory module used for storing and retrieving stateful context
+    </ParamField>
+
+    <ParamField path="skillsFormat" type="SkillFormat" optional default="'xml'">
+      Format for skill information injection when workspace has skills
+    </ParamField>
+
+    <ParamField path="voice" type="MastraVoice" optional>
+      Voice settings for speech input and output
+    </ParamField>
+
+    <ParamField path="workspace" type="Workspace | DynamicArgument<Workspace>" optional>
+      Workspace for file storage and code execution. When configured, workspace tools are automatically injected into the agent.
+    </ParamField>
+
+    <ParamField path="inputProcessors" type="InputProcessorOrWorkflow[] | DynamicArgument<InputProcessorOrWorkflow[]>" optional>
+      Input processors that can modify or validate messages before they are processed by the agent
+    </ParamField>
+
+    <ParamField path="outputProcessors" type="OutputProcessorOrWorkflow[] | DynamicArgument<OutputProcessorOrWorkflow[]>" optional>
+      Output processors that can modify or validate messages from the agent, before it is sent to the client
+    </ParamField>
+
+    <ParamField path="maxProcessorRetries" type="number" optional>
+      Maximum number of times processors can trigger a retry per generation. When a processor calls `abort({ retry: true })`, the agent will retry with feedback.
+    </ParamField>
+
+    <ParamField path="options" type="AgentCreateOptions" optional>
+      Options to pass to the agent upon creation
+    </ParamField>
+
+    <ParamField path="rawConfig" type="Record<string, unknown>" optional>
+      Raw storage configuration this agent was created from. Set when the agent is hydrated from a stored config.
+    </ParamField>
+
+    <ParamField path="requestContextSchema" type="ZodSchema<TRequestContext>" optional>
+      Optional schema for validating request context values. When provided, the request context will be validated against this schema.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+## Properties
+
+<ResponseField name="id" type="string">
+  The unique identifier for the agent
+</ResponseField>
+
+<ResponseField name="name" type="string">
+  The name of the agent
+</ResponseField>
+
+<ResponseField name="source" type="'code' | 'stored' | undefined">
+  The source of the agent (code-defined or loaded from storage)
+</ResponseField>
+
+<ResponseField name="model" type="MastraModelConfig | ModelFallbacks">
+  The language model configuration for the agent
+</ResponseField>
+
+<ResponseField name="maxRetries" type="number | undefined">
+  Maximum number of retries for model calls
+</ResponseField>
+
+<ResponseField name="voice" type="MastraVoice">
+  The voice instance for text-to-speech and speech-to-text capabilities
+</ResponseField>
+
+<ResponseField name="requestContextSchema" type="ZodSchema | undefined">
+  The Zod schema used to validate request context values
+</ResponseField>
+
+## Methods
+
+### Core Execution Methods
+
+#### generate
+
+```typescript
+generate<TOutput>(
+  prompt: string,
+  options?: AgentExecutionOptions<TOutput>
+): Promise<GenerateResult<TOutput>>
+```
+
+Generates a single response from the agent.
+
+<ParamField path="prompt" type="string" required>
+  The input prompt or message
+</ParamField>
+
+<ParamField path="options" type="AgentExecutionOptions<TOutput>" optional>
+  Execution options including tools, memory, callbacks, etc.
+</ParamField>
+
+<ResponseField name="result" type="GenerateResult<TOutput>">
+  The generated response with text, tool calls, and metadata
+</ResponseField>
+
+#### stream
+
+```typescript
+stream<TOutput>(
+  prompt: string,
+  options?: AgentExecutionOptions<TOutput>
+): Promise<AgentStreamResult<TOutput>>
+```
+
+Streams responses from the agent in real-time.
+
+<ParamField path="prompt" type="string" required>
+  The input prompt or message
+</ParamField>
+
+<ParamField path="options" type="AgentExecutionOptions<TOutput>" optional>
+  Execution options including tools, memory, callbacks, etc.
+</ParamField>
+
+<ResponseField name="result" type="AgentStreamResult<TOutput>">
+  Stream object with `fullStream`, `textStream`, `toolResultStream`, and utility methods
+</ResponseField>
+
+### Configuration Getters
+
+#### getInstructions
+
+```typescript
+getInstructions(options?: { requestContext?: RequestContext }): AgentInstructions | Promise<AgentInstructions>
+```
+
+Gets the instructions for this agent, resolving function-based instructions if necessary.
+
+<ParamField path="options.requestContext" type="RequestContext" optional>
+  Request context for resolving dynamic instructions
+</ParamField>
+
+<ResponseField name="instructions" type="AgentInstructions">
+  The agent's system instructions
+</ResponseField>
+
+#### getDescription
+
+```typescript
+getDescription(): string
+```
+
+Returns the description of the agent.
+
+<ResponseField name="description" type="string">
+  The agent's description
+</ResponseField>
+
+#### listTools
+
+```typescript
+listTools(options?: { requestContext?: RequestContext }): TTools | Promise<TTools>
+```
+
+Gets the tools configured for this agent, resolving function-based tools if necessary.
+
+<ParamField path="options.requestContext" type="RequestContext" optional>
+  Request context for resolving dynamic tools
+</ParamField>
+
+<ResponseField name="tools" type="TTools">
+  The agent's tools
+</ResponseField>
+
+#### listWorkflows
+
+```typescript
+listWorkflows(options?: { requestContext?: RequestContext }): Promise<Record<string, Workflow>>
+```
+
+Gets the workflows configured for this agent, resolving function-based workflows if necessary.
+
+<ParamField path="options.requestContext" type="RequestContext" optional>
+  Request context for resolving dynamic workflows
+</ParamField>
+
+<ResponseField name="workflows" type="Record<string, Workflow>">
+  The agent's workflows
+</ResponseField>
+
+#### listAgents
+
+```typescript
+listAgents(options?: { requestContext?: RequestContext }): Record<string, Agent> | Promise<Record<string, Agent>>
+```
+
+Returns the agents configured for this agent, resolving function-based agents if necessary.
+
+<ParamField path="options.requestContext" type="RequestContext" optional>
+  Request context for resolving dynamic agents
+</ParamField>
+
+<ResponseField name="agents" type="Record<string, Agent>">
+  The sub-agents
+</ResponseField>
+
+#### listScorers
+
+```typescript
+listScorers(options?: { requestContext?: RequestContext }): Promise<MastraScorers>
+```
+
+Returns the scorers configured for this agent.
+
+<ParamField path="options.requestContext" type="RequestContext" optional>
+  Request context for resolving dynamic scorers
+</ParamField>
+
+<ResponseField name="scorers" type="MastraScorers">
+  The agent's scorers
+</ResponseField>
+
+### Memory Methods
+
+#### hasOwnMemory
+
+```typescript
+hasOwnMemory(): boolean
+```
+
+Returns whether this agent has its own memory configured.
+
+<ResponseField name="hasMemory" type="boolean">
+  `true` if the agent has memory configured
+</ResponseField>
+
+#### getMemory
+
+```typescript
+getMemory(options?: { requestContext?: RequestContext }): Promise<MastraMemory | undefined>
+```
+
+Gets the memory instance for this agent, resolving function-based memory if necessary.
+
+<ParamField path="options.requestContext" type="RequestContext" optional>
+  Request context for resolving dynamic memory
+</ParamField>
+
+<ResponseField name="memory" type="MastraMemory | undefined">
+  The agent's memory instance, or undefined if not configured
+</ResponseField>
+
+### Workspace Methods
+
+#### hasOwnWorkspace
+
+```typescript
+hasOwnWorkspace(): boolean
+```
+
+Checks if this agent has its own workspace configured.
+
+<ResponseField name="hasWorkspace" type="boolean">
+  `true` if the agent has a workspace configured
+</ResponseField>
+
+#### getWorkspace
+
+```typescript
+getWorkspace(options?: { requestContext?: RequestContext }): Promise<Workspace | undefined>
+```
+
+Gets the workspace instance for this agent, resolving function-based workspace if necessary.
+
+<ParamField path="options.requestContext" type="RequestContext" optional>
+  Request context for resolving dynamic workspace
+</ParamField>
+
+<ResponseField name="workspace" type="Workspace | undefined">
+  The agent's workspace instance, or undefined if not configured
+</ResponseField>
+
+### Processor Methods
+
+#### listInputProcessors
+
+```typescript
+listInputProcessors(requestContext?: RequestContext): Promise<InputProcessorOrWorkflow[]>
+```
+
+Returns the input processors for this agent, resolving function-based processors if necessary.
+
+<ParamField path="requestContext" type="RequestContext" optional>
+  Request context for resolving dynamic processors
+</ParamField>
+
+<ResponseField name="processors" type="InputProcessorOrWorkflow[]">
+  The agent's input processors
+</ResponseField>
+
+#### listOutputProcessors
+
+```typescript
+listOutputProcessors(requestContext?: RequestContext): Promise<OutputProcessorOrWorkflow[]>
+```
+
+Returns the output processors for this agent, resolving function-based processors if necessary.
+
+<ParamField path="requestContext" type="RequestContext" optional>
+  Request context for resolving dynamic processors
+</ParamField>
+
+<ResponseField name="processors" type="OutputProcessorOrWorkflow[]">
+  The agent's output processors
+</ResponseField>
+
+#### resolveProcessorById
+
+```typescript
+resolveProcessorById<TId extends string>(
+  processorId: TId,
+  requestContext?: RequestContext
+): Promise<Processor<TId> | null>
+```
+
+Resolves a processor by its ID from both input and output processors.
+
+<ParamField path="processorId" type="string" required>
+  The processor ID to find
+</ParamField>
+
+<ParamField path="requestContext" type="RequestContext" optional>
+  Request context for resolving dynamic processors
+</ParamField>
+
+<ResponseField name="processor" type="Processor | null">
+  The processor if found, null otherwise
+</ResponseField>
+
+### Voice Methods
+
+#### getVoice
+
+```typescript
+getVoice(options?: { requestContext?: RequestContext }): Promise<MastraVoice>
+```
+
+Gets the voice instance for this agent with tools and instructions configured.
+
+<ParamField path="options.requestContext" type="RequestContext" optional>
+  Request context for resolving dynamic tools/instructions
+</ParamField>
+
+<ResponseField name="voice" type="MastraVoice">
+  The agent's voice instance
+</ResponseField>
+
+### Model Methods
+
+#### getLLM
+
+```typescript
+getLLM(options?: {
+  requestContext?: RequestContext;
+  model?: MastraModelConfig;
+}): MastraLLM | Promise<MastraLLM>
+```
+
+Gets or creates an LLM instance based on the provided or configured model.
+
+<ParamField path="options.requestContext" type="RequestContext" optional>
+  Request context for resolving dynamic model
+</ParamField>
+
+<ParamField path="options.model" type="MastraModelConfig" optional>
+  Optional custom model to use instead of the agent's model
+</ParamField>
+
+<ResponseField name="llm" type="MastraLLM">
+  The LLM instance
+</ResponseField>
+
+#### getModel
+
+```typescript
+getModel(options?: {
+  requestContext?: RequestContext;
+  modelConfig?: MastraModelConfig;
+}): MastraLanguageModel | Promise<MastraLanguageModel>
+```
+
+Resolves a model configuration to a LanguageModel instance.
+
+<ParamField path="options.requestContext" type="RequestContext" optional>
+  Request context for resolving dynamic model
+</ParamField>
+
+<ParamField path="options.modelConfig" type="MastraModelConfig" optional>
+  Optional custom model configuration
+</ParamField>
+
+<ResponseField name="model" type="MastraLanguageModel">
+  The resolved language model instance
+</ResponseField>
+
+### Default Options Getters
+
+#### getDefaultOptions
+
+```typescript
+getDefaultOptions(options?: { requestContext?: RequestContext }): AgentExecutionOptions<TOutput> | Promise<AgentExecutionOptions<TOutput>>
+```
+
+Gets the default options for this agent, resolving function-based options if necessary.
+
+<ParamField path="options.requestContext" type="RequestContext" optional>
+  Request context for resolving dynamic options
+</ParamField>
+
+<ResponseField name="options" type="AgentExecutionOptions<TOutput>">
+  The default execution options
+</ResponseField>
+
+#### getDefaultNetworkOptions
+
+```typescript
+getDefaultNetworkOptions(options?: { requestContext?: RequestContext }): NetworkOptions | Promise<NetworkOptions>
+```
+
+Gets the default NetworkOptions for this agent.
+
+<ParamField path="options.requestContext" type="RequestContext" optional>
+  Request context for resolving dynamic options
+</ParamField>
+
+<ResponseField name="options" type="NetworkOptions">
+  The default network options containing maxSteps, completion (CompletionConfig), and other network settings
+</ResponseField>
+
+### Internal Methods
+
+#### getMastraInstance
+
+```typescript
+getMastraInstance(): Mastra | undefined
+```
+
+Gets the Mastra instance this agent is registered with.
+
+<ResponseField name="mastra" type="Mastra | undefined">
+  The Mastra instance, or undefined if not registered
+</ResponseField>
+
+## Example
+
+```typescript
+import { Agent } from '@mastra/core/agent';
+import { Memory } from '@mastra/memory';
+import { createTool } from '@mastra/core/tools';
+import { z } from 'zod';
+
+const weatherTool = createTool({
+  id: 'get-weather',
+  description: 'Get weather for a location',
+  inputSchema: z.object({
+    location: z.string()
+  }),
+  execute: async ({ location }) => {
+    return { temperature: 72, conditions: 'sunny' };
+  }
+});
+
+const agent = new Agent({
+  id: 'weather-agent',
+  name: 'Weather Agent',
+  description: 'An agent that provides weather information',
+  instructions: 'You are a helpful weather assistant. Provide weather information when asked.',
+  model: 'openai/gpt-5',
+  tools: {
+    getWeather: weatherTool
+  },
+  memory: new Memory({
+    name: 'weather-memory'
+  }),
+  maxRetries: 2
+});
+
+// Generate a response
+const response = await agent.generate('What is the weather in New York?');
+console.log(response.text);
+
+// Stream a response
+const stream = await agent.stream('Tell me about the weather patterns');
+for await (const chunk of stream.textStream) {
+  process.stdout.write(chunk);
+}
+```

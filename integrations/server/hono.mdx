@@ -1,0 +1,440 @@
+---
+title: Hono Server Adapter
+description: Lightweight, fast web framework adapter for deploying Mastra
+---
+
+Hono is an ultrafast web framework for the edge that works on any JavaScript runtime. The Hono adapter lets you deploy Mastra on Cloudflare Workers, Deno, Bun, and Node.js.
+
+## Installation
+
+<CodeGroup>
+```bash npm
+npm install @mastra/hono hono
+```
+
+```bash pnpm
+pnpm add @mastra/hono hono
+```
+
+```bash yarn
+yarn add @mastra/hono hono
+```
+</CodeGroup>
+
+## Basic Setup
+
+<Steps>
+  <Step title="Import dependencies">
+    ```typescript
+    import { Hono } from 'hono';
+    import { Mastra } from '@mastra/core';
+    import { MastraServer } from '@mastra/hono';
+    ```
+  </Step>
+
+  <Step title="Create Mastra instance">
+    ```typescript
+    const mastra = new Mastra({
+      // Your Mastra configuration
+    });
+    ```
+  </Step>
+
+  <Step title="Create Hono app and mount Mastra">
+    ```typescript
+    const app = new Hono();
+    const server = new MastraServer({ mastra, app });
+
+    export default app;
+    ```
+  </Step>
+</Steps>
+
+## Complete Example
+
+```typescript
+import { serve } from '@hono/node-server';
+import { Hono } from 'hono';
+import { cors } from 'hono/cors';
+import { Mastra } from '@mastra/core';
+import { MastraServer } from '@mastra/hono';
+import { Agent } from '@mastra/core/agent';
+import { createOpenAI } from '@ai-sdk/openai';
+
+// Create an agent
+const agent = new Agent({
+  name: 'assistant',
+  instructions: 'You are a helpful assistant.',
+  model: createOpenAI({
+    apiKey: process.env.OPENAI_API_KEY!,
+  }).chat('gpt-4o'),
+});
+
+// Create Mastra instance
+const mastra = new Mastra({
+  agents: { assistant: agent },
+});
+
+// Create Hono app
+const app = new Hono();
+
+// Add middleware
+app.use('*', cors());
+
+// Custom routes
+app.get('/', (c) => {
+  return c.json({ message: 'Mastra API' });
+});
+
+// Mount Mastra server
+const server = new MastraServer({ 
+  mastra, 
+  app,
+  prefix: '/api/mastra',
+});
+
+// Start server
+const port = 4111;
+serve({
+  fetch: app.fetch,
+  port,
+});
+
+console.log(`Server running on http://localhost:${port}`);
+```
+
+## Configuration Options
+
+<ParamField path="mastra" type="Mastra" required>
+  Mastra instance to serve
+</ParamField>
+
+<ParamField path="app" type="Hono" required>
+  Hono application instance
+</ParamField>
+
+<ParamField path="prefix" type="string" default="/api/mastra">
+  URL prefix for Mastra routes
+</ParamField>
+
+<ParamField path="bodyLimitOptions" type="object">
+  Body size limits for uploads:
+  ```typescript
+  {
+    maxSize: 10 * 1024 * 1024, // 10MB
+    onError: (error) => ({ error: 'File too large' })
+  }
+  ```
+</ParamField>
+
+<ParamField path="streamOptions" type="object">
+  Streaming configuration:
+  ```typescript
+  {
+    redact: true // Redact sensitive data in streams
+  }
+  ```
+</ParamField>
+
+## Deployment Targets
+
+### Node.js
+
+```typescript
+import { serve } from '@hono/node-server';
+import { Hono } from 'hono';
+
+const app = new Hono();
+const server = new MastraServer({ mastra, app });
+
+serve({
+  fetch: app.fetch,
+  port: 4111,
+});
+```
+
+### Cloudflare Workers
+
+```typescript
+import { Hono } from 'hono';
+import { MastraServer } from '@mastra/hono';
+
+const app = new Hono();
+const server = new MastraServer({ mastra, app });
+
+export default app;
+```
+
+```toml wrangler.toml
+name = "mastra-api"
+main = "src/index.ts"
+compatibility_date = "2024-01-01"
+
+[build]
+command = "npm run build"
+```
+
+### Bun
+
+```typescript
+import { Hono } from 'hono';
+
+const app = new Hono();
+const server = new MastraServer({ mastra, app });
+
+export default {
+  fetch: app.fetch,
+  port: 4111,
+};
+```
+
+### Deno
+
+```typescript
+import { Hono } from 'https://deno.land/x/hono/mod.ts';
+import { serve } from 'https://deno.land/std/http/server.ts';
+
+const app = new Hono();
+const server = new MastraServer({ mastra, app });
+
+serve(app.fetch);
+```
+
+## Middleware
+
+### CORS
+
+```typescript
+import { cors } from 'hono/cors';
+
+app.use('*', cors({
+  origin: 'http://localhost:3000',
+  credentials: true,
+}));
+
+const server = new MastraServer({ mastra, app });
+```
+
+### Authentication
+
+```typescript
+import { MastraAuthClerk } from '@mastra/auth-clerk';
+
+const mastra = new Mastra({
+  server: {
+    auth: new MastraAuthClerk(),
+  },
+});
+
+const app = new Hono();
+const server = new MastraServer({ mastra, app });
+// Auth middleware is automatically added
+```
+
+### Logging
+
+```typescript
+import { logger } from 'hono/logger';
+
+app.use('*', logger());
+const server = new MastraServer({ mastra, app });
+```
+
+### Rate Limiting
+
+```typescript
+import { rateLimiter } from 'hono-rate-limiter';
+
+app.use(
+  '*',
+  rateLimiter({
+    windowMs: 15 * 60 * 1000, // 15 minutes
+    limit: 100, // max 100 requests per window
+  })
+);
+
+const server = new MastraServer({ mastra, app });
+```
+
+## Custom Routes
+
+### Add Custom Endpoints
+
+```typescript
+const app = new Hono();
+
+// Custom routes before Mastra
+app.get('/health', (c) => {
+  return c.json({ status: 'ok' });
+});
+
+app.post('/custom/endpoint', async (c) => {
+  const body = await c.req.json();
+  return c.json({ received: body });
+});
+
+// Mount Mastra
+const server = new MastraServer({ mastra, app });
+```
+
+### Access Mastra Context
+
+```typescript
+app.get('/custom/agent-status', async (c) => {
+  const mastra = c.get('mastra'); // Access Mastra instance
+  const agents = Object.keys(mastra.agents || {});
+  
+  return c.json({ agents });
+});
+
+const server = new MastraServer({ mastra, app });
+```
+
+## Streaming
+
+Hono adapter supports SSE streaming for agent responses:
+
+```typescript
+// Mastra automatically handles streaming
+const response = await fetch('http://localhost:4111/api/mastra/agents/assistant/stream', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+  },
+  body: JSON.stringify({
+    messages: [{ role: 'user', content: 'Hello!' }],
+  }),
+});
+
+const reader = response.body.getReader();
+while (true) {
+  const { done, value } = await reader.read();
+  if (done) break;
+  console.log(new TextDecoder().decode(value));
+}
+```
+
+## File Uploads
+
+Handle file uploads with body limits:
+
+```typescript
+const server = new MastraServer({ 
+  mastra, 
+  app,
+  bodyLimitOptions: {
+    maxSize: 50 * 1024 * 1024, // 50MB
+    onError: (error) => ({
+      error: 'File size exceeds 50MB limit',
+      code: 'FILE_TOO_LARGE',
+    }),
+  },
+});
+```
+
+## Error Handling
+
+```typescript
+app.onError((err, c) => {
+  console.error('Error:', err);
+  
+  return c.json(
+    { 
+      error: err.message,
+      stack: process.env.NODE_ENV === 'development' ? err.stack : undefined,
+    },
+    500
+  );
+});
+
+const server = new MastraServer({ mastra, app });
+```
+
+## Testing
+
+```typescript
+import { Hono } from 'hono';
+import { MastraServer } from '@mastra/hono';
+
+describe('Mastra API', () => {
+  const app = new Hono();
+  const server = new MastraServer({ mastra, app });
+
+  it('should return agents list', async () => {
+    const res = await app.request('/api/mastra/agents');
+    expect(res.status).toBe(200);
+    
+    const data = await res.json();
+    expect(data).toHaveProperty('agents');
+  });
+});
+```
+
+## Best Practices
+
+<Card title="Edge-First" icon="cloud">
+  Hono is optimized for edge runtimes. Use Cloudflare Workers for global low-latency deployment.
+</Card>
+
+<Card title="Middleware Order" icon="layer-group">
+  Add middleware before mounting MastraServer:
+  ```typescript
+  app.use('*', cors());
+  app.use('*', logger());
+  const server = new MastraServer({ mastra, app });
+  ```
+</Card>
+
+<Card title="Type Safety" icon="shield-check">
+  Leverage Hono's TypeScript types:
+  ```typescript
+  type Variables = {
+    mastra: Mastra;
+  };
+  const app = new Hono<{ Variables: Variables }>();
+  ```
+</Card>
+
+<Card title="Body Limits" icon="weight-scale">
+  Configure appropriate body limits for your use case (file uploads, large JSON payloads).
+</Card>
+
+## Performance
+
+### Benchmarks
+
+Hono is one of the fastest web frameworks:
+- ~4x faster than Express
+- Minimal overhead
+- Optimized for edge runtimes
+
+### Optimizations
+
+```typescript
+// Enable streaming for large responses
+streamOptions: {
+  redact: true, // Redact sensitive data
+}
+
+// Set appropriate body limits
+bodyLimitOptions: {
+  maxSize: 10 * 1024 * 1024, // 10MB
+}
+```
+
+## Related Resources
+
+<CardGroup cols={2}>
+  <Card title="Express Adapter" icon="server" href="/integrations/server/express">
+    Traditional Node.js framework adapter
+  </Card>
+  <Card title="Authentication" icon="shield-halved" href="/integrations/auth/clerk">
+    Add authentication to your Mastra API
+  </Card>
+  <Card title="Hono Documentation" icon="book" href="https://hono.dev">
+    Official Hono documentation
+  </Card>
+  <Card title="Cloudflare Workers" icon="cloud" href="https://workers.cloudflare.com">
+    Deploy Hono apps to the edge
+  </Card>
+</CardGroup>

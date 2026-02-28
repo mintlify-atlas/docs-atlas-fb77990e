@@ -1,0 +1,398 @@
+---
+title: 'Tool'
+description: 'Type-safe tool class for extending agent capabilities with custom functions'
+---
+
+## Overview
+
+Tools are type-safe functions that agents and workflows can call to perform specific actions. They provide automatic input/output validation, suspend/resume capabilities, and integration with the Mastra ecosystem.
+
+## Creating Tools
+
+### createTool
+
+```typescript
+createTool<TId, TSchemaIn, TSchemaOut, TSuspend, TResume, TRequestContext, TContext>(
+  opts: ToolAction
+): Tool<TSchemaIn, TSchemaOut, TSuspend, TResume, TContext, TId, TRequestContext>
+```
+
+Creates a type-safe tool with automatic input validation.
+
+<ParamField path="opts" type="ToolAction" required>
+  Tool configuration
+
+  <Expandable title="properties">
+    <ParamField path="id" type="string" required>
+      Unique identifier for the tool
+    </ParamField>
+
+    <ParamField path="description" type="string" required>
+      Description of what the tool does (used by LLMs to decide when to call it)
+    </ParamField>
+
+    <ParamField path="inputSchema" type="SchemaWithValidation<TSchemaIn>" optional>
+      Zod schema for validating input parameters
+    </ParamField>
+
+    <ParamField path="outputSchema" type="SchemaWithValidation<TSchemaOut>" optional>
+      Zod schema for validating output structure
+    </ParamField>
+
+    <ParamField path="suspendSchema" type="SchemaWithValidation<TSuspend>" optional>
+      Zod schema for suspend operation data
+    </ParamField>
+
+    <ParamField path="resumeSchema" type="SchemaWithValidation<TResume>" optional>
+      Zod schema for resume operation data
+    </ParamField>
+
+    <ParamField path="requestContextSchema" type="SchemaWithValidation<TRequestContext>" optional>
+      Zod schema for validating request context values
+    </ParamField>
+
+    <ParamField path="execute" type="ExecuteFunction" required>
+      Tool execution function
+    </ParamField>
+
+    <ParamField path="requireApproval" type="boolean" optional default="false">
+      Whether the tool requires explicit user approval before execution
+    </ParamField>
+
+    <ParamField path="providerOptions" type="Record<string, Record<string, unknown>>" optional>
+      Provider-specific options passed to the model when this tool is used
+    </ParamField>
+
+    <ParamField path="toModelOutput" type="(output: TSchemaOut) => unknown" optional>
+      Optional function to transform the tool's raw output before sending it to the model
+    </ParamField>
+
+    <ParamField path="mcp" type="MCPToolProperties" optional>
+      Optional MCP-specific properties including annotations and metadata
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ResponseField name="tool" type="Tool">
+  A type-safe Tool instance with conditional typing based on schemas
+</ResponseField>
+
+## Properties
+
+<ResponseField name="id" type="string">
+  Unique identifier for the tool
+</ResponseField>
+
+<ResponseField name="description" type="string">
+  Description of what the tool does
+</ResponseField>
+
+<ResponseField name="inputSchema" type="SchemaWithValidation | undefined">
+  Schema for validating input parameters
+</ResponseField>
+
+<ResponseField name="outputSchema" type="SchemaWithValidation | undefined">
+  Schema for validating output structure
+</ResponseField>
+
+<ResponseField name="suspendSchema" type="SchemaWithValidation | undefined">
+  Schema for suspend operation data
+</ResponseField>
+
+<ResponseField name="resumeSchema" type="SchemaWithValidation | undefined">
+  Schema for resume operation data
+</ResponseField>
+
+<ResponseField name="requestContextSchema" type="SchemaWithValidation | undefined">
+  Schema for validating request context values
+</ResponseField>
+
+<ResponseField name="mastra" type="Mastra | undefined">
+  Parent Mastra instance for accessing shared resources
+</ResponseField>
+
+<ResponseField name="requireApproval" type="boolean | undefined">
+  Whether the tool requires explicit user approval before execution
+</ResponseField>
+
+<ResponseField name="providerOptions" type="Record<string, Record<string, unknown>> | undefined">
+  Provider-specific options passed to the model
+</ResponseField>
+
+<ResponseField name="toModelOutput" type="((output: TSchemaOut) => unknown) | undefined">
+  Function to transform output before sending to model
+</ResponseField>
+
+<ResponseField name="mcp" type="MCPToolProperties | undefined">
+  MCP-specific properties
+</ResponseField>
+
+## Execute Function
+
+The execute function receives validated input and an execution context.
+
+### Parameters
+
+<ParamField path="inputData" type="TSchemaIn" required>
+  The validated input data
+</ParamField>
+
+<ParamField path="context" type="ToolExecutionContext" required>
+  Execution context
+  <Expandable title="properties">
+    <ParamField path="mastra" type="Mastra | undefined">
+      The Mastra instance
+    </ParamField>
+    <ParamField path="requestContext" type="RequestContext">
+      Request context for dependency injection
+    </ParamField>
+    <ParamField path="tracingContext" type="ObservabilityContext | undefined">
+      Tracing context for observability
+    </ParamField>
+    <ParamField path="agent" type="object | undefined">
+      Agent-specific context (when called from an agent)
+      <Expandable title="properties">
+        <ParamField path="toolCallId" type="string">
+          The tool call ID
+        </ParamField>
+        <ParamField path="messages" type="MastraDBMessage[]">
+          Current conversation messages
+        </ParamField>
+        <ParamField path="suspend" type="(data: TSuspend, options?: SuspendOptions) => void">
+          Function to suspend agent execution
+        </ParamField>
+        <ParamField path="resumeData" type="TResume | undefined">
+          Data from resume (if suspended)
+        </ParamField>
+        <ParamField path="threadId" type="string | undefined">
+          Thread ID
+        </ParamField>
+        <ParamField path="resourceId" type="string | undefined">
+          Resource ID
+        </ParamField>
+        <ParamField path="writableStream" type="WritableStream | undefined">
+          Stream for writing data
+        </ParamField>
+      </Expandable>
+    </ParamField>
+    <ParamField path="workflow" type="object | undefined">
+      Workflow-specific context (when called from a workflow)
+      <Expandable title="properties">
+        <ParamField path="workflowId" type="string">
+          The workflow ID
+        </ParamField>
+        <ParamField path="runId" type="string">
+          The workflow run ID
+        </ParamField>
+        <ParamField path="state" type="any">
+          Workflow state
+        </ParamField>
+        <ParamField path="setState" type="(state: any) => void">
+          Function to update workflow state
+        </ParamField>
+        <ParamField path="suspend" type="(data: TSuspend, options?: SuspendOptions) => void">
+          Function to suspend workflow execution
+        </ParamField>
+        <ParamField path="resumeData" type="TResume | undefined">
+          Data from resume (if suspended)
+        </ParamField>
+      </Expandable>
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+### Return Value
+
+The execute function should return:
+- The tool output (validated against outputSchema)
+- A Promise that resolves to the output
+- A ValidationError if validation fails
+
+## Examples
+
+### Simple Tool
+
+```typescript
+import { createTool } from '@mastra/core/tools';
+import { z } from 'zod';
+
+const greetTool = createTool({
+  id: 'greet',
+  description: 'Say hello to someone',
+  inputSchema: z.object({
+    name: z.string()
+  }),
+  outputSchema: z.object({
+    message: z.string()
+  }),
+  execute: async ({ name }) => {
+    return { message: `Hello, ${name}!` };
+  }
+});
+```
+
+### Tool with Validation
+
+```typescript
+const calculateTool = createTool({
+  id: 'calculate',
+  description: 'Perform calculations',
+  inputSchema: z.object({
+    operation: z.enum(['add', 'subtract', 'multiply', 'divide']),
+    a: z.number(),
+    b: z.number()
+  }),
+  outputSchema: z.object({
+    result: z.number()
+  }),
+  execute: async ({ operation, a, b }) => {
+    let result: number;
+    switch (operation) {
+      case 'add':
+        result = a + b;
+        break;
+      case 'subtract':
+        result = a - b;
+        break;
+      case 'multiply':
+        result = a * b;
+        break;
+      case 'divide':
+        if (b === 0) throw new Error('Division by zero');
+        result = a / b;
+        break;
+    }
+    return { result };
+  }
+});
+```
+
+### Tool with Mastra Integration
+
+```typescript
+const saveTool = createTool({
+  id: 'save-data',
+  description: 'Save data to storage',
+  inputSchema: z.object({
+    key: z.string(),
+    value: z.any()
+  }),
+  outputSchema: z.object({
+    saved: z.boolean(),
+    key: z.string()
+  }),
+  execute: async ({ key, value }, context) => {
+    const storage = context?.mastra?.getStorage();
+    if (storage) {
+      // Save to Mastra storage
+      await storage.set(key, value);
+    }
+    return { saved: true, key };
+  }
+});
+```
+
+### Tool Requiring Approval
+
+```typescript
+const deleteFileTool = createTool({
+  id: 'delete-file',
+  description: 'Delete a file (requires approval)',
+  requireApproval: true,
+  inputSchema: z.object({
+    filepath: z.string()
+  }),
+  outputSchema: z.object({
+    deleted: z.boolean(),
+    filepath: z.string()
+  }),
+  execute: async ({ filepath }) => {
+    // Delete the file
+    await fs.unlink(filepath);
+    return { deleted: true, filepath };
+  }
+});
+```
+
+### Tool with Suspend/Resume
+
+```typescript
+const approvalTool = createTool({
+  id: 'approval',
+  description: 'Request user approval',
+  inputSchema: z.object({
+    action: z.string(),
+    details: z.any()
+  }),
+  outputSchema: z.object({
+    approved: z.boolean()
+  }),
+  suspendSchema: z.object({
+    requestId: z.string(),
+    timestamp: z.number()
+  }),
+  resumeSchema: z.object({
+    approved: z.boolean()
+  }),
+  execute: async ({ action, details }, context) => {
+    // Check for resume data
+    const resumeData = context?.agent?.resumeData || context?.workflow?.resumeData;
+    
+    if (!resumeData) {
+      // First call - suspend and wait for approval
+      const requestId = crypto.randomUUID();
+      const suspend = context?.agent?.suspend || context?.workflow?.suspend;
+      suspend?.({ requestId, timestamp: Date.now() });
+      return { approved: false };
+    }
+    
+    // Resumed after approval
+    return { approved: resumeData.approved };
+  }
+});
+```
+
+### Tool with Provider Options
+
+```typescript
+const searchTool = createTool({
+  id: 'search',
+  description: 'Search the web',
+  inputSchema: z.object({
+    query: z.string()
+  }),
+  providerOptions: {
+    anthropic: {
+      cacheControl: { type: 'ephemeral' }
+    }
+  },
+  execute: async ({ query }) => {
+    // Perform search
+    return { results: [] };
+  }
+});
+```
+
+### Tool with Request Context
+
+```typescript
+const userTool = createTool({
+  id: 'get-user-data',
+  description: 'Get current user data',
+  requestContextSchema: z.object({
+    userId: z.string()
+  }),
+  outputSchema: z.object({
+    name: z.string(),
+    email: z.string()
+  }),
+  execute: async (inputData, context) => {
+    const userId = context?.requestContext?.get('userId');
+    // Fetch user data using userId
+    return {
+      name: 'John Doe',
+      email: 'john@example.com'
+    };
+  }
+});
+```

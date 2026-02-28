@@ -1,0 +1,365 @@
+---
+title: 'Step'
+description: 'Individual step in a workflow that performs a specific task'
+---
+
+## Overview
+
+Steps are the building blocks of workflows. Each step represents a discrete unit of work with typed inputs and outputs, error handling, and suspend/resume capabilities.
+
+## Creating Steps
+
+### createStep (from params)
+
+```typescript
+createStep<TStepId, TStateSchema, TInputSchema, TOutputSchema, TResumeSchema, TSuspendSchema, TRequestContextSchema>(
+  params: StepParams
+): Step
+```
+
+Creates a step from explicit parameters.
+
+<ParamField path="params" type="StepParams" required>
+  Step configuration
+
+  <Expandable title="properties">
+    <ParamField path="id" type="string" required>
+      Unique identifier for the step
+    </ParamField>
+
+    <ParamField path="description" type="string" optional>
+      Optional description of what the step does
+    </ParamField>
+
+    <ParamField path="inputSchema" type="ZodSchema" required>
+      Zod schema defining the input structure
+    </ParamField>
+
+    <ParamField path="outputSchema" type="ZodSchema" required>
+      Zod schema defining the output structure
+    </ParamField>
+
+    <ParamField path="stateSchema" type="ZodSchema" optional>
+      Zod schema for step-specific state
+    </ParamField>
+
+    <ParamField path="resumeSchema" type="ZodSchema" optional>
+      Zod schema for resume data when step is suspended
+    </ParamField>
+
+    <ParamField path="suspendSchema" type="ZodSchema" optional>
+      Zod schema for suspend data
+    </ParamField>
+
+    <ParamField path="requestContextSchema" type="ZodSchema" optional>
+      Zod schema for request context validation
+    </ParamField>
+
+    <ParamField path="execute" type="ExecuteFunction" required>
+      Function that performs the step's operations
+    </ParamField>
+
+    <ParamField path="scorers" type="MastraScorers | DynamicArgument<MastraScorers>" optional>
+      Scorers to evaluate step execution
+    </ParamField>
+
+    <ParamField path="retries" type="number" optional>
+      Number of retry attempts on failure
+    </ParamField>
+
+    <ParamField path="metadata" type="StepMetadata" optional>
+      Additional metadata for the step
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ResponseField name="step" type="Step">
+  A step that can be added to a workflow
+</ResponseField>
+
+### createStep (from agent)
+
+```typescript
+createStep<TStepId>(
+  agent: Agent<TStepId>,
+  agentOptions?: AgentStepOptions
+): Step<TStepId, unknown, { prompt: string }, { text: string }>
+```
+
+Creates a step from an agent (defaults to `{ text: string }` output).
+
+<ParamField path="agent" type="Agent" required>
+  The agent to wrap as a step
+</ParamField>
+
+<ParamField path="agentOptions" type="AgentStepOptions" optional>
+  Agent execution options
+  <Expandable title="properties">
+    <ParamField path="structuredOutput" type="{ schema: OutputSchema }" optional>
+      Enable structured output from the agent
+    </ParamField>
+    <ParamField path="retries" type="number" optional>
+      Number of retry attempts
+    </ParamField>
+    <ParamField path="scorers" type="MastraScorers | DynamicArgument<MastraScorers>" optional>
+      Scorers for the step
+    </ParamField>
+    <ParamField path="metadata" type="StepMetadata" optional>
+      Step metadata
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ResponseField name="step" type="Step">
+  A step that executes the agent
+</ResponseField>
+
+### createStep (from tool)
+
+```typescript
+createStep<TSchemaIn, TSuspend, TResume, TSchemaOut, TContext, TId, TRequestContext>(
+  tool: Tool<TSchemaIn, TSchemaOut, TSuspend, TResume, TContext, TId, TRequestContext>,
+  toolOptions?: { retries?: number; scorers?: MastraScorers; metadata?: StepMetadata }
+): Step<TId, unknown, TSchemaIn, TSchemaOut, TSuspend, TResume>
+```
+
+Creates a step from a tool.
+
+<ParamField path="tool" type="Tool" required>
+  The tool to wrap as a step
+</ParamField>
+
+<ParamField path="toolOptions" type="object" optional>
+  Tool step options
+  <Expandable title="properties">
+    <ParamField path="retries" type="number" optional>
+      Number of retry attempts
+    </ParamField>
+    <ParamField path="scorers" type="MastraScorers | DynamicArgument<MastraScorers>" optional>
+      Scorers for the step
+    </ParamField>
+    <ParamField path="metadata" type="StepMetadata" optional>
+      Step metadata
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ResponseField name="step" type="Step">
+  A step that executes the tool
+</ResponseField>
+
+### createStep (from processor)
+
+```typescript
+createStep<TProcessorId>(
+  processor: Processor<TProcessorId>
+): Step<`processor:${TProcessorId}`, unknown, ProcessorStepInput, ProcessorStepOutput>
+```
+
+Creates a step from a processor.
+
+<ParamField path="processor" type="Processor" required>
+  The processor to wrap as a step. Processor must have at least one processor method (processInput, processInputStep, processOutputStream, processOutputResult, or processOutputStep).
+</ParamField>
+
+<ResponseField name="step" type="Step">
+  A step that executes the processor
+</ResponseField>
+
+## Step Properties
+
+<ResponseField name="id" type="string">
+  Unique identifier for the step
+</ResponseField>
+
+<ResponseField name="description" type="string | undefined">
+  Optional description of the step
+</ResponseField>
+
+<ResponseField name="inputSchema" type="SchemaWithValidation">
+  Schema for validating input
+</ResponseField>
+
+<ResponseField name="outputSchema" type="SchemaWithValidation">
+  Schema for validating output
+</ResponseField>
+
+<ResponseField name="stateSchema" type="SchemaWithValidation | undefined">
+  Schema for step state
+</ResponseField>
+
+<ResponseField name="resumeSchema" type="SchemaWithValidation | undefined">
+  Schema for resume data
+</ResponseField>
+
+<ResponseField name="suspendSchema" type="SchemaWithValidation | undefined">
+  Schema for suspend data
+</ResponseField>
+
+<ResponseField name="requestContextSchema" type="SchemaWithValidation | undefined">
+  Schema for request context
+</ResponseField>
+
+<ResponseField name="retries" type="number | undefined">
+  Number of retry attempts
+</ResponseField>
+
+<ResponseField name="scorers" type="MastraScorers | DynamicArgument<MastraScorers> | undefined">
+  Scorers for evaluating execution
+</ResponseField>
+
+<ResponseField name="metadata" type="StepMetadata | undefined">
+  Additional metadata
+</ResponseField>
+
+<ResponseField name="component" type="string | undefined">
+  Component type (e.g., 'AGENT', 'TOOL', 'PROCESSOR')
+</ResponseField>
+
+## Execute Function
+
+The execute function is the core of a step. It receives typed inputs and context, performs operations, and returns typed outputs.
+
+### Parameters
+
+<ParamField path="inputData" type="TInput" required>
+  The input data for the step (validated against inputSchema)
+</ParamField>
+
+<ParamField path="context" type="ExecuteContext" required>
+  Execution context
+  <Expandable title="properties">
+    <ParamField path="mastra" type="Mastra | undefined">
+      The Mastra instance
+    </ParamField>
+    <ParamField path="requestContext" type="RequestContext">
+      Request context for dependency injection
+    </ParamField>
+    <ParamField path="state" type="TState">
+      Workflow state
+    </ParamField>
+    <ParamField path="setState" type="(state: TState) => void">
+      Function to update workflow state
+    </ParamField>
+    <ParamField path="suspend" type="(data: TSuspend, options?: SuspendOptions) => void">
+      Function to suspend execution
+    </ParamField>
+    <ParamField path="resumeData" type="TResume | undefined">
+      Data from resume (if step was previously suspended)
+    </ParamField>
+    <ParamField path="runId" type="string">
+      The workflow run ID
+    </ParamField>
+    <ParamField path="workflowId" type="string">
+      The workflow ID
+    </ParamField>
+    <ParamField path="tracingContext" type="ObservabilityContext | undefined">
+      Tracing context for observability
+    </ParamField>
+    <ParamField path="abortSignal" type="AbortSignal">
+      Signal to abort execution
+    </ParamField>
+    <ParamField path="abort" type="() => void">
+      Function to abort execution
+    </ParamField>
+    <ParamField path="writer" type="OutputWriter">
+      Function to write output chunks (for streaming)
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+### Return Value
+
+The execute function should return:
+- The step output (validated against outputSchema)
+- A Promise that resolves to the output
+
+## Suspend and Resume
+
+Steps can suspend execution to wait for external events (e.g., user input, webhook, scheduled time).
+
+### Suspending
+
+```typescript
+execute: async ({ inputData, suspend }) => {
+  // Request user approval
+  suspend({ approvalId: '123', timestamp: Date.now() }, {
+    label: 'approval',
+    resumeLabel: 'approved'
+  });
+}
+```
+
+### Resuming
+
+```typescript
+execute: async ({ inputData, resumeData }) => {
+  if (resumeData) {
+    // Execution is resuming from suspension
+    console.log('Resumed with:', resumeData);
+  }
+  // Continue execution
+}
+```
+
+## Example
+
+```typescript
+import { createStep } from '@mastra/core/workflows';
+import { z } from 'zod';
+
+// Create a simple step
+const validateStep = createStep({
+  id: 'validate',
+  description: 'Validate user input',
+  inputSchema: z.object({
+    email: z.string().email(),
+    age: z.number().min(18)
+  }),
+  outputSchema: z.object({
+    valid: z.boolean(),
+    message: z.string()
+  }),
+  execute: async ({ inputData }) => {
+    return {
+      valid: true,
+      message: 'Validation passed'
+    };
+  }
+});
+
+// Create a step with state
+const counterStep = createStep({
+  id: 'counter',
+  description: 'Increment counter',
+  stateSchema: z.object({ count: z.number() }),
+  inputSchema: z.object({}),
+  outputSchema: z.object({ newCount: z.number() }),
+  execute: async ({ state, setState }) => {
+    const newCount = (state?.count || 0) + 1;
+    setState({ count: newCount });
+    return { newCount };
+  }
+});
+
+// Create a step that can suspend
+const approvalStep = createStep({
+  id: 'approval',
+  description: 'Wait for approval',
+  inputSchema: z.object({ requestId: z.string() }),
+  outputSchema: z.object({ approved: z.boolean() }),
+  suspendSchema: z.object({ requestId: z.string() }),
+  resumeSchema: z.object({ approved: z.boolean() }),
+  execute: async ({ inputData, suspend, resumeData }) => {
+    if (!resumeData) {
+      // First execution - suspend and wait
+      suspend({ requestId: inputData.requestId }, {
+        label: 'waiting-approval'
+      });
+      return { approved: false };
+    }
+    // Resumed after approval
+    return { approved: resumeData.approved };
+  }
+});
+```

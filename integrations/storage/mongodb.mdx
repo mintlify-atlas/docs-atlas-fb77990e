@@ -1,0 +1,228 @@
+---
+title: MongoDB Storage
+description: Document-based NoSQL storage for Mastra with MongoDB
+---
+
+MongoDB storage provides flexible schema-less document storage for Mastra with native support for nested data structures.
+
+## Installation
+
+<CodeGroup>
+```bash npm
+npm install @mastra/mongodb
+```
+
+```bash pnpm
+pnpm add @mastra/mongodb
+```
+
+```bash yarn
+yarn add @mastra/mongodb
+```
+</CodeGroup>
+
+## Configuration
+
+<Steps>
+  <Step title="Import MongoDBStore">
+    ```typescript
+    import { MongoDBStore } from '@mastra/mongodb';
+    ```
+  </Step>
+
+  <Step title="Create storage instance">
+    ```typescript
+    const storage = new MongoDBStore({
+      id: 'my-storage',
+      uri: process.env.MONGODB_URI!,
+    });
+    ```
+  </Step>
+
+  <Step title="Configure Mastra">
+    ```typescript
+    import { Mastra } from '@mastra/core';
+
+    const mastra = new Mastra({
+      storage,
+    });
+    ```
+  </Step>
+</Steps>
+
+## Configuration Options
+
+<ParamField path="id" type="string" required>
+  Unique identifier for the storage instance
+</ParamField>
+
+<ParamField path="uri" type="string" required>
+  MongoDB connection URI (e.g., `mongodb://localhost:27017` or `mongodb+srv://...`)
+</ParamField>
+
+<ParamField path="databaseName" type="string" default="mastra">
+  Name of the MongoDB database to use
+</ParamField>
+
+<ParamField path="disableInit" type="boolean" default={false}>
+  Disable automatic collection and index creation
+</ParamField>
+
+## Usage Examples
+
+### Basic Configuration
+
+```typescript
+import { MongoDBStore } from '@mastra/mongodb';
+import { Mastra } from '@mastra/core';
+
+const storage = new MongoDBStore({
+  id: 'storage',
+  uri: process.env.MONGODB_URI!,
+  databaseName: 'mastra_prod',
+});
+
+const mastra = new Mastra({
+  storage,
+});
+```
+
+### Access Storage Domains
+
+```typescript
+const storage = new MongoDBStore({
+  id: 'storage',
+  uri: process.env.MONGODB_URI!,
+});
+
+// Access memory domain
+const memory = await storage.getStore('memory');
+await memory?.saveThread({ thread });
+
+// Access workflows domain
+const workflows = await storage.getStore('workflows');
+await workflows?.persistWorkflowSnapshot({
+  workflowName: 'my-workflow',
+  runId: 'run-123',
+  snapshot,
+});
+```
+
+### MongoDB Atlas
+
+```typescript
+const storage = new MongoDBStore({
+  id: 'atlas-storage',
+  uri: `mongodb+srv://${process.env.ATLAS_USER}:${process.env.ATLAS_PASSWORD}@${process.env.ATLAS_CLUSTER}.mongodb.net/?retryWrites=true&w=majority`,
+  databaseName: 'mastra',
+});
+```
+
+### Local Development
+
+```typescript
+const storage = new MongoDBStore({
+  id: 'dev-storage',
+  uri: 'mongodb://localhost:27017',
+  databaseName: 'mastra_dev',
+});
+```
+
+## Storage Domains
+
+MongoDB storage supports all Mastra domains:
+
+- `memory` - Thread-based conversation persistence
+- `workflows` - Workflow execution snapshots
+- `observability` - Telemetry and logging
+- `agents` - Agent configurations
+- `mcpClients` - MCP client configurations
+- `mcpServers` - MCP server configurations
+- `blobs` - Binary large object storage
+
+## Vector Store Support
+
+MongoDB also provides vector search capabilities:
+
+```typescript
+import { MongoDBVector } from '@mastra/mongodb';
+
+const vectorStore = new MongoDBVector({
+  id: 'vectors',
+  uri: process.env.MONGODB_URI!,
+  databaseName: 'mastra',
+});
+
+const mastra = new Mastra({
+  vectors: {
+    embeddings: vectorStore,
+  },
+});
+```
+
+## Best Practices
+
+<Card title="Connection String Security" icon="shield">
+  Store MongoDB credentials in environment variables:
+  ```typescript
+  uri: process.env.MONGODB_URI!
+  ```
+</Card>
+
+<Card title="Database Naming" icon="tag">
+  Use descriptive database names per environment:
+  ```typescript
+  databaseName: `mastra_${process.env.NODE_ENV}`
+  ```
+</Card>
+
+<Card title="Atlas Deployment" icon="cloud">
+  Use MongoDB Atlas for production deployments with automatic backups and scaling.
+</Card>
+
+<Card title="Indexes" icon="bolt">
+  MongoDB automatically creates indexes for common query patterns.
+</Card>
+
+## Performance Considerations
+
+### Connection Pooling
+
+MongoDB driver automatically manages connection pooling. For high-traffic applications:
+
+```typescript
+const storage = new MongoDBStore({
+  id: 'storage',
+  uri: `${process.env.MONGODB_URI}?maxPoolSize=50&minPoolSize=10`,
+  databaseName: 'mastra',
+});
+```
+
+### Write Concerns
+
+Adjust write concerns in connection string for durability vs performance:
+
+```typescript
+// High durability (default)
+uri: `${process.env.MONGODB_URI}?w=majority`
+
+// Higher performance (less durable)
+uri: `${process.env.MONGODB_URI}?w=1`
+```
+
+## Related Resources
+
+<CardGroup cols={2}>
+  <Card title="MongoDB Vector" icon="vector-square" href="/integrations/vectors/mongodb">
+    MongoDB Atlas Vector Search
+  </Card>
+  <Card title="PostgreSQL Storage" icon="elephant" href="/integrations/storage/postgres">
+    Alternative SQL storage option
+  </Card>
+  <Card title="MongoDB Docs" icon="book" href="https://www.mongodb.com/docs/">
+    Official MongoDB documentation
+  </Card>
+  <Card title="MongoDB Atlas" icon="cloud" href="https://www.mongodb.com/atlas">
+    Fully managed MongoDB service
+  </Card>
+</CardGroup>
