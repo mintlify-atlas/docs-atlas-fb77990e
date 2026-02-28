@@ -28,7 +28,8 @@
             "pages": [
               "introduction",
               "installation",
-              "quickstart"
+              "quickstart",
+              "cli-reference"
             ]
           },
           {

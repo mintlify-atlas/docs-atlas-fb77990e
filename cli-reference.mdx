@@ -1,0 +1,390 @@
+---
+title: CLI reference
+description: Complete reference for Mastra CLI commands
+---
+
+The Mastra CLI provides commands to create, develop, build, and deploy AI applications.
+
+## Installation
+
+The CLI is installed automatically when you run:
+
+```bash
+npm create mastra@latest
+```
+
+Or install it globally:
+
+```bash
+npm install -g mastra
+```
+
+## Commands
+
+### create
+
+Create a new Mastra project with interactive setup.
+
+```bash
+mastra create [project-name]
+```
+
+**Options:**
+
+<ParamField path="--default" type="flag">
+  Quick start with defaults (src, OpenAI, examples)
+</ParamField>
+
+<ParamField path="-c, --components" type="string">
+  Comma-separated list of components to include
+</ParamField>
+
+<ParamField path="-l, --llm" type="string">
+  Default model provider (openai, anthropic, google, etc.)
+</ParamField>
+
+<ParamField path="-k, --llm-api-key" type="string">
+  API key for the model provider
+</ParamField>
+
+<ParamField path="-e, --example" type="flag">
+  Include example code
+</ParamField>
+
+<ParamField path="-n, --no-example" type="flag">
+  Do not include example code
+</ParamField>
+
+<ParamField path="-t, --timeout" type="number">
+  Timeout for package installation in milliseconds (default: 60000)
+</ParamField>
+
+<ParamField path="-d, --dir" type="string">
+  Target directory for Mastra source code (default: src/)
+</ParamField>
+
+<ParamField path="-p, --project-name" type="string">
+  Project name for package.json
+</ParamField>
+
+<ParamField path="-m, --mcp" type="string">
+  MCP Server for code editor (cursor, cursor-global, windsurf, vscode, antigravity)
+</ParamField>
+
+<ParamField path="--skills" type="string">
+  Install Mastra agent skills (comma-separated)
+</ParamField>
+
+<ParamField path="--template" type="string">
+  Create from template (name, GitHub URL, or blank for list)
+</ParamField>
+
+**Example:**
+
+```bash
+mastra create my-app --llm openai --example
+```
+
+### init
+
+Initialize Mastra in an existing project.
+
+```bash
+mastra init
+```
+
+**Options:**
+
+<ParamField path="--default" type="flag">
+  Quick start with defaults
+</ParamField>
+
+<ParamField path="-d, --dir" type="string">
+  Directory for Mastra files (default: src/)
+</ParamField>
+
+<ParamField path="-c, --components" type="string">
+  Comma-separated list of components
+</ParamField>
+
+<ParamField path="-l, --llm" type="string">
+  Default model provider
+</ParamField>
+
+<ParamField path="-k, --llm-api-key" type="string">
+  API key for the model provider
+</ParamField>
+
+<ParamField path="-e, --example" type="flag">
+  Include example code
+</ParamField>
+
+<ParamField path="-m, --mcp" type="string">
+  MCP Server for code editor
+</ParamField>
+
+### dev
+
+Start the Mastra development server with interactive UI.
+
+```bash
+mastra dev
+```
+
+**Options:**
+
+<ParamField path="-d, --dir" type="string">
+  Path to your mastra folder
+</ParamField>
+
+<ParamField path="-r, --root" type="string">
+  Path to your root folder
+</ParamField>
+
+<ParamField path="-t, --tools" type="string">
+  Comma-separated list of paths to tool files
+</ParamField>
+
+<ParamField path="-e, --env" type="string">
+  Custom env file to include
+</ParamField>
+
+<ParamField path="-i, --inspect" type="string">
+  Start in inspect mode ([host:]port, e.g., 0.0.0.0:9229)
+</ParamField>
+
+<ParamField path="-b, --inspect-brk" type="string">
+  Start in inspect mode and break at beginning
+</ParamField>
+
+<ParamField path="-c, --custom-args" type="string">
+  Custom arguments to pass to dev server
+</ParamField>
+
+<ParamField path="-s, --https" type="flag">
+  Enable local HTTPS
+</ParamField>
+
+<ParamField path="--request-context-presets" type="string">
+  Path to request context presets JSON file
+</ParamField>
+
+<ParamField path="--debug" type="flag">
+  Enable debug logs
+</ParamField>
+
+**Example:**
+
+```bash
+mastra dev --https --debug
+```
+
+### build
+
+Build your Mastra project for production.
+
+```bash
+mastra build
+```
+
+**Options:**
+
+<ParamField path="-d, --dir" type="string">
+  Path to your Mastra folder
+</ParamField>
+
+<ParamField path="-r, --root" type="string">
+  Path to your root folder
+</ParamField>
+
+<ParamField path="-t, --tools" type="string">
+  Comma-separated list of paths to tool files
+</ParamField>
+
+<ParamField path="-s, --studio" type="flag">
+  Bundle the studio UI with the build
+</ParamField>
+
+<ParamField path="--debug" type="flag">
+  Enable debug logs
+</ParamField>
+
+**Example:**
+
+```bash
+mastra build --studio
+```
+
+### start
+
+Start your built Mastra application.
+
+```bash
+mastra start
+```
+
+**Options:**
+
+<ParamField path="-d, --dir" type="string">
+  Path to your built output directory (default: .mastra/output)
+</ParamField>
+
+<ParamField path="-e, --env" type="string">
+  Custom env file to include
+</ParamField>
+
+<ParamField path="-c, --custom-args" type="string">
+  Custom arguments to pass to Node.js process
+</ParamField>
+
+**Example:**
+
+```bash
+mastra start --env .env.production
+```
+
+### studio
+
+Start the Mastra studio UI for managing agents and workflows.
+
+```bash
+mastra studio
+```
+
+**Options:**
+
+<ParamField path="-p, --port" type="string">
+  Port to run the studio on (default: 3000)
+</ParamField>
+
+<ParamField path="-e, --env" type="string">
+  Custom env file to include
+</ParamField>
+
+<ParamField path="-h, --server-host" type="string">
+  Host of the Mastra API server (default: localhost)
+</ParamField>
+
+<ParamField path="-s, --server-port" type="string">
+  Port of the Mastra API server (default: 4111)
+</ParamField>
+
+<ParamField path="-x, --server-protocol" type="string">
+  Protocol of the Mastra API server (default: http)
+</ParamField>
+
+<ParamField path="--server-api-prefix" type="string">
+  API route prefix (default: /api)
+</ParamField>
+
+<ParamField path="--request-context-presets" type="string">
+  Path to request context presets JSON file
+</ParamField>
+
+**Example:**
+
+```bash
+mastra studio --port 3001
+```
+
+### lint
+
+Lint your Mastra project for configuration and setup issues.
+
+```bash
+mastra lint
+```
+
+**Options:**
+
+<ParamField path="-d, --dir" type="string">
+  Path to your Mastra folder
+</ParamField>
+
+<ParamField path="-r, --root" type="string">
+  Path to your root folder
+</ParamField>
+
+<ParamField path="-t, --tools" type="string">
+  Comma-separated list of paths to tool files
+</ParamField>
+
+### migrate
+
+Run database migrations to update storage schema.
+
+```bash
+mastra migrate
+```
+
+**Options:**
+
+<ParamField path="-d, --dir" type="string">
+  Path to your Mastra folder
+</ParamField>
+
+<ParamField path="-r, --root" type="string">
+  Path to your root folder
+</ParamField>
+
+<ParamField path="-e, --env" type="string">
+  Custom env file to include
+</ParamField>
+
+<ParamField path="--debug" type="flag">
+  Enable debug logs
+</ParamField>
+
+<ParamField path="-y, --yes" type="flag">
+  Skip confirmation prompt (for CI/automation)
+</ParamField>
+
+**Example:**
+
+```bash
+mastra migrate --yes
+```
+
+### scorers
+
+Manage scorers for evaluating AI outputs.
+
+#### scorers add
+
+Add a new scorer to your project.
+
+```bash
+mastra scorers add [scorer-name]
+```
+
+#### scorers list
+
+List available scorer templates.
+
+```bash
+mastra scorers list
+```
+
+## Environment Variables
+
+The Mastra CLI respects these environment variables:
+
+- `MASTRA_ANALYTICS_ORIGIN` - Analytics origin for telemetry
+- Model provider API keys (e.g., `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`)
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Installation" icon="download" href="/installation">
+    Set up Mastra in your project
+  </Card>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Build your first agent
+  </Card>
+  <Card title="Development" icon="code" href="/server/overview">
+    Learn about the dev server
+  </Card>
+  <Card title="Deployment" icon="upload" href="/deployment/overview">
+    Deploy to production
+  </Card>
+</CardGroup>
